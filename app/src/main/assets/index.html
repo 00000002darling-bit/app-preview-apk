@@ -1,0 +1,2622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0f14">
+<title>应用界面预览器</title>
+<style>
+/* ============ 应用界面预览器 · 样式 ============ */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0c0f14; --panel:#141922; --panel2:#1b2230; --panel3:#232c3d;
+  --line:#28323f; --txt:#e8eef7; --dim:#8794a8; --dim2:#5c6779;
+  --accent:#3d8bff; --accent-soft:rgba(61,139,255,.16); --accent2:#7cc4ff;
+  --ok:#34d399; --warn:#fbbf24; --err:#f87171;
+  --r:12px;
+}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg); color:var(--txt); overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+  font-size:13px; line-height:1.5;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input,select,textarea{font-family:inherit}
+
+#app{display:flex;flex-direction:column;height:100%}
+
+/* ---------- 顶栏 ---------- */
+#topbar{
+  display:flex;align-items:center;gap:10px;padding:8px 12px;
+  background:var(--panel);border-bottom:1px solid var(--line);flex:0 0 auto;z-index:20;
+}
+.brand{font-weight:600;letter-spacing:.5px;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.brand i{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);display:block}
+.seg{display:flex;background:var(--panel2);border-radius:9px;padding:3px;gap:2px}
+.seg button{padding:5px 12px;border-radius:7px;color:var(--dim);font-size:12.5px;white-space:nowrap;transition:.15s}
+.seg button.on{background:var(--accent);color:#fff;font-weight:600}
+.spacer{flex:1}
+.iconbtn{
+  padding:6px 11px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);
+  color:var(--dim);font-size:12.5px;transition:.15s;white-space:nowrap
+}
+.iconbtn:hover{color:var(--txt);border-color:#3a4759}
+.iconbtn.on{background:var(--accent-soft);color:var(--accent2);border-color:rgba(61,139,255,.4)}
+
+/* ---------- 主区 ---------- */
+#main{display:grid;grid-template-columns:400px 1fr;flex:1;min-height:0}
+@media (max-width:860px){
+  #main{grid-template-columns:1fr}
+  body:not([data-pane="editor"]) #paneEditor{display:none!important}
+  body[data-pane="editor"] #paneEditor{display:flex!important}
+  body[data-pane="editor"] #panePreview{display:none!important}
+}
+
+/* ---------- 编辑器面板 ---------- */
+#paneEditor{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--panel)}
+.filelist{
+  display:flex;gap:5px;overflow-x:auto;padding:8px 10px;border-bottom:1px solid var(--line);
+  flex:0 0 auto;scrollbar-width:none
+}
+.filelist::-webkit-scrollbar{display:none}
+.filelist .ft{
+  padding:5px 10px;border-radius:8px;background:var(--panel2);color:var(--dim);
+  font-size:12px;white-space:nowrap;border:1px solid transparent;font-family:ui-monospace,Menlo,Consolas,monospace
+}
+.filelist .ft.on{background:var(--accent-soft);color:var(--accent2);border-color:rgba(61,139,255,.35)}
+.filelist .ft.bad{color:var(--err)}
+.filelist .ft .x{margin-left:6px;color:var(--dim2)}
+.editorwrap{flex:1;display:flex;min-height:0;position:relative}
+#code{
+  flex:1;width:100%;resize:none;border:none;outline:none;background:#0a0d12;color:#c8d6e5;
+  padding:12px 14px;font-family:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+  font-size:12.5px;line-height:1.65;tab-size:2;
+}
+.editorbtns{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line);flex-wrap:wrap;background:var(--panel)}
+.editorbtns .iconbtn{font-size:12px;padding:5px 10px}
+
+/* ---------- 预览面板 ---------- */
+#panePreview{display:flex;flex-direction:column;min-height:0;position:relative;overflow:hidden}
+#devicebar{
+  display:flex;align-items:center;gap:7px;padding:7px 12px;border-bottom:1px solid var(--line);
+  background:var(--panel);flex-wrap:wrap;flex:0 0 auto;z-index:5
+}
+#devicebar select,#devicebar input{
+  background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+  border-radius:8px;padding:5px 8px;font-size:12px;outline:none
+}
+#stage{
+  flex:1;min-height:0;overflow:auto;display:flex;align-items:flex-start;justify-content:center;
+  padding:22px 16px 40px;
+  background:
+    radial-gradient(900px 500px at 50% -10%, rgba(61,139,255,.10), transparent 70%),
+    repeating-linear-gradient(45deg,#0a0d12 0 12px,#0b0f15 12px 24px);
+}
+#scaler{transform-origin:top center;transition:transform .12s ease}
+
+/* 手机外框 */
+#frame{
+  position:relative;width:var(--dw,360px);height:var(--dh,740px);
+  background:#000;border-radius:38px;padding:9px;
+  box-shadow:0 0 0 1.5px #2b3546, 0 26px 60px -18px rgba(0,0,0,.85), 0 0 70px -30px rgba(61,139,255,.5);
+  display:flex;flex-direction:column;overflow:hidden
+}
+#screen{
+  position:relative;flex:1;border-radius:30px;overflow:hidden;
+  background:#fff;display:flex;flex-direction:column;
+}
+#screen.dark{background:#121212;color:#e8e8e8}
+/* 状态栏 */
+.statusbar{
+  flex:0 0 auto;height:30px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;font-size:11px;font-weight:600;letter-spacing:.3px;color:#1c1c1c;
+  background:transparent;position:relative;z-index:3;font-variant-numeric:tabular-nums
+}
+#screen.dark .statusbar{color:#f2f2f2}
+.statusbar .sb-right{display:flex;align-items:center;gap:5px}
+.sb-batt{width:19px;height:9px;border:1.2px solid currentColor;border-radius:2.5px;position:relative;opacity:.85}
+.sb-batt::after{content:"";position:absolute;right:-3px;top:2.5px;width:1.5px;height:3px;background:currentColor;border-radius:0 1px 1px 0}
+.sb-batt i{position:absolute;left:1px;top:1px;bottom:1px;width:70%;background:currentColor;border-radius:1px;display:block}
+.sb-sig{display:flex;align-items:flex-end;gap:1.5px;opacity:.85}
+.sb-sig i{width:2.5px;background:currentColor;border-radius:1px;display:block}
+.sb-sig i:nth-child(1){height:3px}.sb-sig i:nth-child(2){height:5px}
+.sb-sig i:nth-child(3){height:7px}.sb-sig i:nth-child(4){height:9px}
+/* 挖孔 */
+#punch{
+  position:absolute;top:9px;left:50%;transform:translateX(-50%);
+  width:11px;height:11px;border-radius:50%;background:#05070a;z-index:10;
+  box-shadow:inset 0 0 2px rgba(255,255,255,.18)
+}
+/* 底部手势条 */
+#gesturebar{flex:0 0 auto;height:20px;display:flex;align-items:center;justify-content:center;background:transparent}
+#gesturebar span{width:104px;height:4px;border-radius:3px;background:rgba(0,0,0,.28)}
+#screen.dark #gesturebar span{background:rgba(255,255,255,.35)}
+
+/* 视图容器 */
+#viewport{
+  flex:1;min-height:0;overflow:auto;position:relative;
+  font-family:"Roboto","Noto Sans CJK SC",-apple-system,"PingFang SC",sans-serif;
+  -webkit-overflow-scrolling:touch;
+}
+#viewport::-webkit-scrollbar{width:0}
+
+/* ---------- Android 控件近似样式 ---------- */
+.a-root{min-height:100%;display:flex;flex-direction:column;background:#fff;color:#1b1b1b}
+.dark .a-root{background:#121212;color:#e8e8e8}
+
+.v{position:relative;box-sizing:border-box;flex-shrink:0}
+
+.v-text{display:block;white-space:pre-wrap;word-break:break-word}
+.v-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:40px;padding:0 20px;border-radius:20px;background:#3d8bff;color:#fff;
+  font-size:14px;font-weight:600;letter-spacing:.4px;border:none;cursor:pointer;
+  transition:filter .12s,transform .06s;text-align:center
+}
+.v-btn:active{filter:brightness(.88);transform:scale(.985)}
+.v-btn.outline{background:transparent;color:#3d8bff;box-shadow:inset 0 0 0 1.5px #3d8bff}
+.v-btn.text{background:transparent;color:#3d8bff;min-height:36px;font-weight:600}
+.v-btn.flat{background:#eef2f8;color:#1b1b1b}
+.dark .v-btn.flat{background:#262626;color:#e8e8e8}
+
+.v-input{
+  width:100%;min-height:46px;padding:12px 14px;border-radius:10px;
+  background:transparent;color:inherit;font-size:14px;outline:none;
+  border:1px solid rgba(0,0,0,.22);transition:border-color .15s
+}
+.dark .v-input{border-color:rgba(255,255,255,.24)}
+.v-input:focus{border-color:#3d8bff;border-width:2px;padding:11px 13px}
+.v-input::placeholder{color:rgba(0,0,0,.38)}
+.dark .v-input::placeholder{color:rgba(255,255,255,.4)}
+
+.v-label{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;min-height:38px}
+.v-check{
+  width:19px;height:19px;border-radius:3px;border:2px solid rgba(0,0,0,.45);
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto;transition:.12s
+}
+.dark .v-check{border-color:rgba(255,255,255,.6)}
+.v-check.on{background:#3d8bff;border-color:#3d8bff}
+.v-check.on::after{content:"";width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translateY(-1px)}
+.v-switch{
+  width:38px;height:22px;border-radius:12px;background:rgba(0,0,0,.26);position:relative;
+  transition:.18s;flex:0 0 auto;cursor:pointer
+}
+.dark .v-switch{background:rgba(255,255,255,.28)}
+.v-switch.on{background:#3d8bff}
+.v-switch i{
+  position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;
+  transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.35)
+}
+.v-switch.on i{left:19px}
+
+.v-img{
+  display:flex;align-items:center;justify-content:center;background:#e8ecf2;
+  color:#94a3b8;font-size:10px;overflow:hidden;position:relative
+}
+.dark .v-img{background:#2a2a2a;color:#6b7280}
+.v-img img{width:100%;height:100%;object-fit:var(--fit,cover);display:block}
+
+.v-progress{
+  width:100%;height:4px;border-radius:2px;background:rgba(0,0,0,.14);overflow:hidden;position:relative
+}
+.dark .v-progress{background:rgba(255,255,255,.18)}
+.v-progress i{position:absolute;left:0;top:0;bottom:0;background:#3d8bff;border-radius:2px;display:block}
+.v-progress.circ{height:auto;background:none}
+.v-progress.circ i{position:static;display:block;width:32px;height:32px;border-radius:50%;
+  background:none;border:3px solid rgba(61,139,255,.25);border-top-color:#3d8bff;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.v-toolbar{
+  display:flex;align-items:center;gap:8px;min-height:56px;padding:0 8px;background:#f5f7fa;
+  font-size:19px;font-weight:600;color:#1b1b1b
+}
+.dark .v-toolbar{background:#1f1f1f;color:#e8e8e8}
+.v-toolbar.primary{background:#3d8bff;color:#fff}
+.v-toolbar .tb-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;opacity:.9;font-size:16px}
+.v-toolbar .tb-title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:19px;font-weight:600}
+
+.v-tabs{display:flex;overflow-x:auto;background:#f5f7fa;border-bottom:1px solid rgba(0,0,0,.08);scrollbar-width:none}
+.dark .v-tabs{background:#1f1f1f;border-bottom-color:rgba(255,255,255,.1)}
+.v-tabs::-webkit-scrollbar{display:none}
+.v-tabs .tab{padding:13px 16px;font-size:14px;color:rgba(0,0,0,.6);white-space:nowrap;position:relative;cursor:pointer}
+.dark .v-tabs .tab{color:rgba(255,255,255,.7)}
+.v-tabs .tab.on{color:#3d8bff;font-weight:600}
+.v-tabs .tab.on::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;background:#3d8bff;border-radius:3px 3px 0 0}
+
+.v-bottomnav{
+  display:flex;align-items:center;justify-content:space-around;min-height:58px;
+  background:#f5f7fa;border-top:1px solid rgba(0,0,0,.08)
+}
+.dark .v-bottomnav{background:#1f1f1f;border-top-color:rgba(255,255,255,.1)}
+.v-bottomnav .bn{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:rgba(0,0,0,.55);padding:6px 14px;cursor:pointer}
+.dark .v-bottomnav .bn{color:rgba(255,255,255,.6)}
+.v-bottomnav .bn.on{color:#3d8bff}
+.v-bottomnav .bn .ic{width:22px;height:22px;border-radius:6px;background:currentColor;opacity:.85}
+
+.v-card{border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.10),0 3px 10px -4px rgba(0,0,0,.22);overflow:hidden}
+.dark .v-card{background:#1e1e1e;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.v-fab{
+  position:absolute;right:16px;bottom:16px;width:56px;height:56px;border-radius:18px;
+  background:#3d8bff;color:#fff;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 6px 16px -4px rgba(61,139,255,.7);font-size:24px;cursor:pointer;z-index:8
+}
+.v-divider{background:rgba(0,0,0,.10);flex-shrink:0}
+.dark .v-divider{background:rgba(255,255,255,.12)}
+.v-recycler{overflow:hidden}
+.v-item{
+  display:flex;align-items:center;gap:14px;padding:13px 16px;border-bottom:1px solid rgba(0,0,0,.07);
+  cursor:pointer;transition:background .12s
+}
+.dark .v-item{border-bottom-color:rgba(255,255,255,.08)}
+.v-item:active{background:rgba(0,0,0,.05)}
+.dark .v-item:active{background:rgba(255,255,255,.06)}
+.v-item .av{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#3d8bff,#7cc4ff);flex:0 0 auto}
+.v-item .tx{flex:1;min-width:0}
+.v-item .tx b{display:block;font-size:14.5px;font-weight:500;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v-item .tx span{display:block;font-size:12.5px;color:rgba(0,0,0,.55);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dark .v-item .tx span{color:rgba(255,255,255,.6)}
+
+.v-spinner{
+  display:inline-flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:46px;padding:0 12px;border:1px solid rgba(0,0,0,.22);border-radius:10px;
+  font-size:14px;cursor:pointer;min-width:120px
+}
+.dark .v-spinner{border-color:rgba(255,255,255,.24)}
+.v-spinner::after{content:"";width:0;height:0;border-left:4.5px solid transparent;border-right:4.5px solid transparent;border-top:5px solid currentColor;opacity:.6}
+
+/* 预览空白态 */
+.empty{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;color:var(--dim2);text-align:center;padding:30px;z-index:1;pointer-events:none
+}
+.empty b{color:var(--dim);font-size:14px;font-weight:600}
+.empty small{font-size:12px;line-height:1.7}
+
+/* toast / 日志 */
+#toasts{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:999;pointer-events:none;align-items:center}
+.toast{
+  background:rgba(20,25,34,.96);color:#fff;padding:9px 16px;border-radius:10px;font-size:12.5px;
+  border:1px solid var(--line);box-shadow:0 10px 30px -8px rgba(0,0,0,.8);
+  animation:tin .2s ease;max-width:80vw
+}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* 侧栏抽屉（设置/帮助） */
+#drawer{
+  position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:500;display:none;
+  backdrop-filter:blur(3px);align-items:flex-end;justify-content:center
+}
+#drawer.on{display:flex}
+#drawer .sheet{
+  background:var(--panel);border:1px solid var(--line);border-bottom:none;
+  border-radius:18px 18px 0 0;width:100%;max-width:640px;max-height:82vh;overflow:auto;
+  padding:16px 18px 26px;animation:up .22s ease
+}
+@keyframes up{from{transform:translateY(30px);opacity:.5}to{transform:none;opacity:1}}
+#drawer h3{margin:0 0 12px;font-size:14px;font-weight:600}
+.rowset{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rowset:last-child{border-bottom:none}
+.rowset label{color:var(--txt);font-size:12.5px}
+.rowset small{color:var(--dim2);display:block;font-size:11px;margin-top:2px}
+.rowset select,.rowset input[type=text]{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:6px 9px;font-size:12px;outline:none;max-width:52%}
+.sw{width:42px;height:24px;border-radius:13px;background:var(--panel3);position:relative;cursor:pointer;flex:0 0 auto;transition:.18s}
+.sw.on{background:var(--accent)}
+.sw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.18s}
+.sw.on i{left:21px}
+.hint{color:var(--dim);font-size:12px;line-height:1.8}
+.hint code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:11.5px;color:var(--accent2)}
+hr{border:none;border-top:1px solid var(--line);margin:14px 0}
+
+/* 代码查看 */
+#codeview{
+  position:fixed;inset:0;background:#080b10;z-index:600;display:none;flex-direction:column
+}
+#codeview.on{display:flex}
+#codeview .cvbar{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--panel);flex:0 0 auto}
+#codeview pre{flex:1;overflow:auto;margin:0;padding:14px;font-size:12px;line-height:1.7;color:#a8c0d8;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+
+/* web 模式 iframe */
+#webframe{width:100%;height:100%;border:none;background:#fff;display:block}
+
+</style>
+</head>
+<body data-pane="preview">
+<div id="app">
+
+  <header id="topbar">
+    <div class="brand"><i></i>应用界面预览器</div>
+    <div class="seg" id="modeSeg">
+      <button data-mode="android" class="on">Android</button>
+      <button data-mode="web">网页</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="btnFiles" title="导入源码">导入</button>
+    <button class="iconbtn" id="btnHelp" title="说明">说明</button>
+  </header>
+
+  <div id="main">
+
+    <!-- ========== 左：源码 ========== -->
+    <section id="paneEditor">
+      <div class="filelist" id="filelist"></div>
+      <div class="editorwrap">
+        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="把 layout XML 粘进来，或者点下面的「导入」载入整个工程……"></textarea>
+      </div>
+      <div class="editorbtns">
+        <button class="iconbtn" id="btnDemo">示例</button>
+        <button class="iconbtn" id="btnNew">新建</button>
+        <button class="iconbtn" id="btnFormat">整理</button>
+        <button class="iconbtn" id="btnRerender">重新渲染</button>
+        <div class="spacer"></div>
+        <button class="iconbtn" id="btnShowPreview">看预览</button>
+      </div>
+      <input type="file" id="filePick" multiple accept=".xml,.java,.kt,.txt,.json,.html,.css,.js,.svg" style="display:none">
+      <input type="file" id="dirPick" webkitdirectory directory multiple style="display:none">
+    </section>
+
+    <!-- ========== 右：预览 ========== -->
+    <section id="panePreview">
+      <div id="devicebar">
+        <select id="devSel">
+          <option value="360x740">小屏 360 × 740</option>
+          <option value="393x852" selected>常规 393 × 852</option>
+          <option value="412x915">大屏 412 × 915</option>
+          <option value="360x640">矮屏 360 × 640</option>
+          <option value="768x1024">平板 768 × 1024</option>
+        </select>
+        <select id="themeSel">
+          <option value="light" selected>浅色</option>
+          <option value="dark">深色</option>
+          <option value="auto">跟随系统</option>
+        </select>
+        <select id="densitySel">
+          <option value="1" selected>1x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2x</option>
+        </select>
+        <button class="iconbtn" id="btnFit" title="适配屏幕">适配</button>
+        <div class="spacer"></div>
+        <select id="layoutSel" title="选择要预览的布局"><option value="__auto">自动</option></select>
+        <button class="iconbtn" id="btnEditToggle">改代码</button>
+      </div>
+
+      <div id="stage">
+        <div id="scaler">
+          <div id="frame">
+            <div id="punch"></div>
+            <div id="screen">
+              <div class="statusbar">
+                <span id="sbTime">9:41</span>
+                <span class="sb-right">
+                  <span class="sb-sig"><i></i><i></i><i></i><i></i></span>
+                  <span style="font-size:9.5px;letter-spacing:.5px">5G</span>
+                  <span class="sb-batt"><i></i></span>
+                </span>
+              </div>
+              <div id="viewport"></div>
+              <div id="gesturebar"><span></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<!-- 提示 -->
+<div id="toasts"></div>
+
+<!-- 说明 / 设置 -->
+<div id="drawer">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<!-- 代码查看 -->
+<div id="codeview">
+  <div class="cvbar">
+    <b id="cvTitle" style="font-size:13px">源码</b>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="cvClose">关闭</button>
+  </div>
+  <pre id="cvBody"></pre>
+</div>
+
+<script>
+/* ===== core.js ===== */
+/* ============================================================
+   core.js · 工具 / 资源解析 / 项目模型
+   ============================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+function toast(msg, ms = 1900) {
+  const d = document.createElement('div');
+  d.className = 'toast'; d.textContent = msg;
+  $('#toasts').appendChild(d);
+  setTimeout(() => { d.style.transition = '.25s'; d.style.opacity = 0; d.style.transform = 'translateY(6px)'; setTimeout(() => d.remove(), 260); }, ms);
+}
+
+/* ---------- 命名空间容器标签（不是真正的 View，直接透传子节点） ---------- */
+const TRANSPARENT = new Set([
+  'merge', 'layout', 'data', 'MotionScene', 'ConstraintSet',
+  'androidx.constraintlayout.widget.ConstraintLayout',
+]);
+
+/* ---------- 控件标签名归一化 ---------- */
+function shortTag(tag) {
+  // android.widget.LinearLayout -> LinearLayout / androidx.appcompat.widget.Toolbar -> Toolbar
+  let t = tag;
+  if (t.includes('.')) t = t.split('.').pop();
+  const alias = {
+    'ConstraintLayout': 'ConstraintLayout',
+    'MaterialToolbar': 'Toolbar',
+    'AppBarLayout': 'AppBarLayout',
+    'MaterialButton': 'Button',
+    'MaterialCardView': 'CardView',
+    'TextInputLayout': 'TextInputLayout',
+    'TextInputEditText': 'EditText',
+    'NavigationBarView': 'BottomNavigationView',
+    'BottomNavigationView': 'BottomNavigationView',
+    'NestedScrollView': 'ScrollView',
+    'HorizontalScrollView': 'HorizontalScrollView',
+    'MaterialTextView': 'TextView',
+    'AppCompatTextView': 'TextView',
+    'AppCompatImageView': 'ImageView',
+    'AppCompatButton': 'Button',
+    'AppCompatEditText': 'EditText',
+    'CompatEditText': 'EditText',
+    'SwitchCompat': 'Switch',
+    'SwitchMaterial': 'Switch',
+    'MaterialSwitch': 'Switch',
+    'FloatingActionButton': 'FloatingActionButton',
+    'ExtendedFloatingActionButton': 'FloatingActionButton',
+    'ViewPager2': 'ViewPager',
+    'RecyclerView': 'RecyclerView',
+  };
+  return alias[t] || t;
+}
+
+/* ---------- 属性读取（兼容 android: / app: / tools: / 无前缀） ---------- */
+function A(el, name) {
+  if (!el || !el.getAttribute) return null;
+  const v =
+    el.getAttribute('android:' + name) ??
+    el.getAttribute('app:' + name) ??
+    el.getAttribute(name);
+  return v == null ? null : v;
+}
+/* 带前缀的完整属性名读取（例如 app:layout_constraintTop_toTopOf） */
+function AX(el, prefixed) {
+  if (!el || !el.getAttribute) return null;
+  return el.getAttribute(prefixed) ?? el.getAttribute(prefixed.replace(/^app:/, 'android:'));
+}
+/* 读取一组候选属性名，返回第一个非空 */
+function AP(el, ...names) {
+  for (const n of names) {
+    const v = n.includes(':') ? AX(el, n) : A(el, n);
+    if (v != null && v !== '') return v;
+  }
+  return null;
+}
+
+/* ---------- 尺寸 ---------- */
+function dp(v) {
+  if (v == null) return null;
+  const s = String(v).trim();
+  if (s === 'match_parent' || s === 'fill_parent') return 'match';
+  if (s === 'wrap_content') return 'wrap';
+  if (s === '0dp' || s === '0dip' || s === '0px') return 0;
+  const m = s.match(/^(-?[\d.]+)\s*(dp|dip|sp|px|pt|in|mm)?$/);
+  if (!m) return null;
+  const n = parseFloat(m[1]);
+  const unit = m[2] || 'dp';
+  switch (unit) {
+    case 'sp': case 'dp': case 'dip': return n;
+    case 'px': return n;           // 简化：px 当 dp 用
+    case 'pt': return n * 1.333;
+    case 'in': return n * 160;
+    case 'mm': return n * 6.299;
+    default: return n;
+  }
+}
+function px(v) { const d = dp(v); return typeof d === 'number' ? d + 'px' : null; }
+
+/* ---------- 颜色 ---------- */
+const NAMED_COLORS = {
+  white: '#ffffff', black: '#000000', transparent: 'transparent',
+  red: '#ff0000', green: '#00ff00', blue: '#0000ff', yellow: '#ffff00',
+  cyan: '#00ffff', magenta: '#ff00ff', gray: '#888888', grey: '#888888',
+  silver: '#c0c0c0', darkgray: '#a9a9a9', lightgray: '#d3d3d3',
+  holo_blue_light: '#33b5e5', holo_blue_dark: '#0099cc',
+  background_dark: '#000000', background_light: '#ffffff',
+};
+const MATERIAL_COLORS = {
+  colorPrimary: '#3d8bff', colorPrimaryDark: '#1a5fbf', colorAccent: '#3d8bff',
+  colorPrimaryVariant: '#1a5fbf', colorOnPrimary: '#ffffff',
+  colorSecondary: '#7cc4ff', colorSurface: '#ffffff', colorBackground: '#ffffff',
+  colorOnSurface: '#1b1b1b', colorOnBackground: '#1b1b1b',
+  colorError: '#b00020', colorOnError: '#ffffff', colorOutline: '#79747e',
+  textColorPrimary: '#1b1b1b', textColorSecondary: '#5f6368',
+  windowBackground: '#ffffff', colorControlNormal: '#5f6368',
+};
+
+function parseColor(raw, res) {
+  if (raw == null) return null;
+  let s = String(raw).trim();
+  if (!s) return null;
+
+  // @color/x  /  @android:color/x
+  if (s.startsWith('@')) {
+    const nm = s.replace(/^@(\+)?(android:)?color\//, '');
+    if (res && res.colors[nm]) return parseColor(res.colors[nm], res);
+    if (NAMED_COLORS[nm]) return NAMED_COLORS[nm];
+    return null;
+  }
+  // ?attr/x  /  ?x
+  if (s.startsWith('?')) {
+    const nm = s.replace(/^\?(\+)?(attr\/)?/, '').replace(/^android:/, '');
+    if (res && res.attrs && res.attrs[nm]) return parseColor(res.attrs[nm], res);
+    if (MATERIAL_COLORS[nm]) return MATERIAL_COLORS[nm];
+    return null;
+  }
+  // #RGB / #ARGB / #RRGGBB / #AARRGGBB
+  if (/^#[0-9a-fA-F]{3,8}$/.test(s)) {
+    let h = s.slice(1);
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    if (h.length === 4) h = h.split('').map(c => c + c).join('');
+    if (h.length === 6) return '#' + h.toLowerCase();
+    if (h.length === 8) {
+      const a = parseInt(h.slice(0, 2), 16) / 255;
+      const rgb = h.slice(2);
+      if (a >= 0.999) return '#' + rgb.toLowerCase();
+      return `rgba(${parseInt(rgb.slice(0, 2), 16)},${parseInt(rgb.slice(2, 4), 16)},${parseInt(rgb.slice(4, 6), 16)},${a.toFixed(3)})`;
+    }
+  }
+  // 颜色常量名（无前缀）
+  const key = s.toLowerCase().replace(/^@android:color\//, '');
+  if (NAMED_COLORS[key]) return NAMED_COLORS[key];
+  if (MATERIAL_COLORS[s]) return MATERIAL_COLORS[s];
+  return null; // 无法识别（drawable / selector / mipmap）
+}
+
+/* ---------- 文本 / 引用解析 ---------- */
+function resolveText(raw, res) {
+  if (raw == null) return null;
+  let s = String(raw);
+  if (s.startsWith('@string/')) {
+    const k = s.slice(8);
+    if (res && res.strings[k] != null) return res.strings[k];
+    return '‹' + k + '›';
+  }
+  if (s.startsWith('@android:string/')) {
+    const k = s.slice(15);
+    return res && res.strings[k] != null ? res.strings[k] : k;
+  }
+  // 处理 \" 转义和 \n
+  s = s.replace(/\\"/g, '"').replace(/\\n/g, '\n').replace(/\\'/g, "'");
+  return s;
+}
+
+/* ---------- 渐变 / drawable 背景近似 ---------- */
+function parseBackground(raw, res) {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  if (s.startsWith('@drawable/') || s.startsWith('@mipmap/')) return null; // 交给上层做占位
+  if (s.startsWith('@')) {
+    const nm = s.replace(/^@(\+)?(android:)?color\//, '');
+    const c = (res && res.colors[nm]) || NAMED_COLORS[nm];
+    if (c) return { color: parseColor(c, res) };
+    const c2 = MATERIAL_COLORS[s.replace(/^@android:color\//, '')];
+    if (c2) return { color: c2 };
+    return null;
+  }
+  const c = parseColor(s, res);
+  if (c) return { color: c };
+  return null;
+}
+
+/* ============================================================
+   项目模型：从一组文件里抽取 layouts / 资源 / 代码
+   ============================================================ */
+function makeProject(files) {
+  const p = {
+    files: files || [],
+    layouts: {},        // name -> {xml, path}
+    menus: {},          // name -> menu element
+    strings: {}, colors: {}, dimens: {}, styles: {}, bools: {}, integers: {},
+    attrs: {},          // 主题色彩
+    manifest: null,
+    code: [],           // java/kt 文件
+    ids: {},
+  };
+
+  for (const f of p.files) {
+    const name = f.path || f.name || '';
+    const base = name.split('/').pop().replace(/\.\w+$/, '');
+    const low = name.toLowerCase();
+    const content = f.content || '';
+
+    if (low.endsWith('.xml')) {
+      let doc = null;
+      try { doc = new DOMParser().parseFromString(content, 'text/xml'); } catch (e) { }
+      if (!doc || doc.querySelector('parsererror')) continue;
+      const root = doc.documentElement;
+      if (!root) continue;
+      const rootTag = root.tagName;
+
+      if (rootTag === 'LinearLayout' || /layout/i.test(low) || ['ScrollView', 'FrameLayout', 'ConstraintLayout', 'RelativeLayout', 'merge'].includes(rootTag)) {
+        p.layouts[base] = { xml: content, root, path: name };
+      } else if (rootTag === 'menu') {
+        p.menus[base] = root;
+      } else if (rootTag === 'resources') {
+        for (const el of root.children) {
+          const n = el.getAttribute('name');
+          if (!n) continue;
+          const txt = el.textContent || '';
+          switch (el.tagName) {
+            case 'string': p.strings[n] = txt; break;
+            case 'color': p.colors[n] = txt.trim(); break;
+            case 'dimen': p.dimens[n] = txt.trim(); break;
+            case 'bool': p.bools[n] = txt.trim() === 'true'; break;
+            case 'integer': p.integers[n] = parseInt(txt, 10); break;
+            case 'style': {
+              const items = {};
+              for (const it of el.children) items[it.getAttribute('name')] = it.textContent.trim();
+              p.styles[n] = items;
+              break;
+            }
+            case 'attr': if (txt.trim()) p.attrs[n] = txt.trim(); break;
+          }
+        }
+      } else if (rootTag === 'manifest') {
+        p.manifest = root;
+      }
+    } else if (/\.(java|kt)$/.test(low)) {
+      p.code.push({ name, base, content });
+    }
+  }
+
+  // 布局里出现的 id 集合
+  for (const k in p.layouts) {
+    const ids = new Set();
+    p.layouts[k].root.querySelectorAll('*').forEach(el => {
+      const id = A(el, 'id');
+      if (id) ids.add(id.replace(/^@\+?id\//, ''));
+    });
+    p.layouts[k].ids = ids;
+  }
+  return p;
+}
+
+/* 从 AndroidManifest 猜启动 Activity 对应的 layout */
+function guessStartLayout(project) {
+  const names = Object.keys(project.layouts);
+  if (!names.length) return null;
+
+  const man = project.manifest;
+  if (man) {
+    const acts = [...man.querySelectorAll('activity')];
+    const launch = acts.find(a => a.querySelector('intent-filter action[android\\:name="android.intent.action.MAIN"]'))
+      || acts.find(a => (a.textContent || '').includes('LAUNCHER'));
+    if (launch) {
+      const cls = launch.getAttribute('android:name') || '';
+      const short = cls.split('.').pop();
+      if (short) {
+        const guess = names.find(n => n.toLowerCase().includes(short.toLowerCase()) || short.toLowerCase().includes(n.toLowerCase()));
+        if (guess) return guess;
+        // 从代码里找 setContentView(R.layout.X)
+        for (const c of project.code) {
+          if (c.base.includes(short)) {
+            const m = c.content.match(/setContentView\s*\(\s*R\.layout\.(\w+)/);
+            if (m && project.layouts[m[1]]) return m[1];
+          }
+        }
+      }
+    }
+  }
+  // activity_main / main / 首个
+  const prefer = ['activity_main', 'main', 'activity_home', 'home', 'activity_splash'];
+  for (const pref of prefer) if (project.layouts[pref]) return pref;
+  return names[0];
+}
+
+/* ===== android1.js ===== */
+/* ============================================================
+   android1.js · XML → DOM 渲染核心（容器 / 通用样式）
+   ============================================================ */
+
+const C = {
+  mk(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; return e; },
+};
+
+/* 判断是否为"布局容器" */
+const LAYOUT_TAGS = new Set([
+  'LinearLayout', 'LinearLayoutCompat', 'FrameLayout', 'RelativeLayout', 'ConstraintLayout',
+  'ScrollView', 'HorizontalScrollView', 'CardView', 'CoordinatorLayout', 'DrawerLayout',
+  'AppBarLayout', 'CollapsingToolbarLayout', 'GridLayout', 'TableLayout', 'TableRow',
+  'RadioGroup', 'SwitchCompat',
+]);
+
+/* ---------------- 通用样式 ---------------- */
+function applyCommon(el, node, ctx, orient) {
+  const res = ctx.res;
+  const weight = parseFloat(A(el, 'layout_weight') || '0');
+  const w = dp(A(el, 'layout_width'));
+  const h = dp(A(el, 'layout_height'));
+
+  // 宽度（0dp 在 ConstraintLayout 里是 match_constraint，这里先兜底成 100%，
+  //       之后由 layoutConstraint 精确改写为 left/right 拉伸）
+  if (w === 'match' || (w === 0 && weight === 0)) {
+    node.style.width = '100%';
+  } else if (w === 'wrap') { node.style.width = 'auto'; }
+  else if (typeof w === 'number') node.style.width = w + 'px';
+
+  // 高度（同上）
+  if (h === 'match' || (h === 0 && weight === 0)) {
+    node.style.height = '100%';
+  } else if (h === 'wrap') { node.style.height = 'auto'; }
+  else if (typeof h === 'number') node.style.height = h + 'px';
+
+  // 权重
+  if (weight > 0) {
+    node.style.flex = `${weight} ${weight} 0px`;
+    node.style.minWidth = '0'; node.style.minHeight = '0';
+  }
+
+  // 外边距
+  const all = dp(A(el, 'layout_margin'));
+  const mTop = dp(A(el, 'layout_marginTop')), mBot = dp(A(el, 'layout_marginBottom'));
+  const mLeft = dp(A(el, 'layout_marginLeft') ?? A(el, 'layout_marginStart'));
+  const mRight = dp(A(el, 'layout_marginRight') ?? A(el, 'layout_marginEnd'));
+  const g = (v) => (typeof v === 'number' ? v : 0);
+  const m = {
+    t: mTop != null ? g(dp(mTop)) : g(all),
+    r: mRight != null ? g(dp(mRight)) : g(all),
+    b: mBot != null ? g(dp(mBot)) : g(all),
+    l: mLeft != null ? g(dp(mLeft)) : g(all),
+  };
+  if (m.t || m.r || m.b || m.l) {
+    node.style.margin = `${m.t}px ${m.r}px ${m.b}px ${m.l}px`;
+  }
+
+  // 内边距
+  const pall = dp(A(el, 'padding'));
+  const pT = dp(A(el, 'paddingTop')), pB = dp(A(el, 'paddingBottom'));
+  const pL = dp(A(el, 'paddingLeft') ?? A(el, 'paddingStart'));
+  const pR = dp(A(el, 'paddingRight') ?? A(el, 'paddingEnd'));
+  const p = {
+    t: pT != null ? g(dp(pT)) : g(pall),
+    r: pR != null ? g(dp(pR)) : g(pall),
+    b: pB != null ? g(dp(pB)) : g(pall),
+    l: pL != null ? g(dp(pL)) : g(pall),
+  };
+  if (p.t || p.r || p.b || p.l) node.style.padding = `${p.t}px ${p.r}px ${p.b}px ${p.l}px`;
+
+  // 背景
+  const bgRaw = A(el, 'background') ?? AP(el, 'app:backgroundTint');
+  if (bgRaw) {
+    const bg = parseBackground(bgRaw, res);
+    if (bg && bg.color) node.style.background = bg.color;
+    else if (/drawable|mipmap/.test(bgRaw)) node.dataset.bgref = bgRaw.replace(/^@(drawable|mipmap)\//, '');
+  }
+
+  // 可见性
+  const vis = A(el, 'visibility');
+  if (vis === 'gone') node.style.display = 'none';
+  else if (vis === 'invisible') node.style.visibility = 'hidden';
+
+  // 透明度 / 层级
+  const alpha = parseFloat(A(el, 'alpha') || '1');
+  if (alpha < 1) node.style.opacity = alpha;
+  const elev = dp(A(el, 'elevation'));
+  if (typeof elev === 'number' && elev > 0) node.style.boxShadow = `0 ${Math.round(elev / 2)}px ${elev}px -2px rgba(0,0,0,.28)`;
+
+  // id 记录
+  const id = A(el, 'id');
+  if (id) node.dataset.id = id.replace(/^@\+?id\//, '');
+
+  // tools 预览文本（Android Studio 常用，用来展示真实感）
+  const tText = A(el, 'text');
+  if (tText && !node.textContent) { /* 由具体控件处理 */ }
+
+  node.dataset.tag = shortTag(el.tagName);
+  return node;
+}
+
+/* gravity 关键字 → flex 值 */
+function gravAlign(g, axis) {
+  // axis: 'cross' 交叉轴对齐; 'main' 主轴分布
+  const set = new Set(String(g || '').split('|').map(s => s.trim()));
+  const has = (k) => set.has(k);
+  if (axis === 'cross') {
+    if (has('center') || has('center_vertical') || has('center_horizontal')) return 'center';
+    if (has('bottom') || has('end') || has('right')) return 'flex-end';
+    if (has('top') || has('start') || has('left')) return 'flex-start';
+    return null;
+  }
+  return null;
+}
+
+/* layout_gravity → 自身对齐 */
+function layoutGravityStyle(el, isRow) {
+  const lg = A(el, 'layout_gravity');
+  const st = {};
+  if (!lg) return st;
+  const set = new Set(String(lg).split('|').map(s => s.trim()));
+  const has = (k) => set.has(k);
+  if (isRow) {
+    if (has('center_vertical') || has('center')) st.alignSelf = 'center';
+    else if (has('bottom')) st.alignSelf = 'flex-end';
+    else if (has('top')) st.alignSelf = 'flex-start';
+  } else {
+    if (has('center_horizontal') || has('center')) st.alignSelf = 'center';
+    else if (has('end') || has('right')) st.alignSelf = 'flex-end';
+    else if (has('start') || has('left')) st.alignSelf = 'flex-start';
+  }
+  return st;
+}
+
+/* ---------------- 主入口 ---------------- */
+function renderLayoutXml(xmlDoc, ctx) {
+  const root = xmlDoc.documentElement;
+  if (!root) return null;
+  const frag = document.createDocumentFragment();
+  const out = renderNode(root, ctx, null);
+  if (out) frag.appendChild(out);
+  return frag;
+}
+
+function renderNode(el, ctx, parentTag) {
+  const tag = shortTag(el.tagName);
+
+  // merge / layout 等透明容器
+  if (TRANSPARENT.has(el.tagName) || tag === 'merge' || tag === 'layout') {
+    const f = document.createDocumentFragment();
+    for (const ch of el.children) {
+      const n = renderNode(ch, ctx, parentTag);
+      if (n) f.appendChild(n);
+    }
+    return f;
+  }
+
+  if (tag === 'RelativeLayout') return renderRelative(el, ctx);
+  if (tag === 'ConstraintLayout') return renderConstraint(el, ctx);
+
+  const isLayout = LAYOUT_TAGS.has(tag);
+  if (isLayout) return renderContainer(el, tag, ctx, parentTag);
+
+  return renderLeaf(el, tag, ctx, parentTag);
+}
+
+/* ---------------- 容器 ---------------- */
+function renderContainer(el, tag, ctx, parentTag) {
+  switch (tag) {
+    case 'LinearLayout':
+    case 'LinearLayoutCompat':
+    case 'RadioGroup':
+    case 'TableRow': {
+      const vertical = (A(el, 'orientation') || (tag === 'TableRow' ? 'horizontal' : 'vertical')) === 'vertical';
+      const node = C.mk('div', 'v');
+      node.style.display = 'flex';
+      node.style.flexDirection = vertical ? 'column' : 'row';
+      applyCommon(el, node, ctx, vertical ? 'colchild' : 'rowchild');
+
+      const g = A(el, 'gravity');
+      const cross = gravAlign(g, 'cross');
+      if (cross) node.style.alignItems = cross;
+      const set = new Set(String(g || '').split('|'));
+      if (set.has('center') && !vertical) node.style.justifyContent = 'center';
+      if (set.has('center_horizontal') && vertical) node.style.justifyContent = 'center';
+      if (set.has('bottom') && vertical) node.style.justifyContent = 'flex-end';
+      if (set.has('right') && !vertical) node.style.justifyContent = 'flex-end';
+
+      for (const ch of el.children) {
+        const n = renderNode(ch, ctx, tag);
+        if (!n) continue;
+        const lg = layoutGravityStyle(ch, !vertical);
+        Object.assign(n.style, lg);
+        node.appendChild(n);
+      }
+      return node;
+    }
+
+    case 'FrameLayout':
+    case 'CoordinatorLayout':
+    case 'DrawerLayout':
+    case 'CollapsingToolbarLayout': {
+      const node = C.mk('div', 'v');
+      node.style.display = 'grid';
+      node.style.gridTemplateColumns = '1fr';
+      applyCommon(el, node, ctx, 'frame');
+      // 每个子元素占据同一格
+      for (const ch of el.children) {
+        const n = renderNode(ch, ctx, tag);
+        if (!n) continue;
+        n.style.gridArea = '1 / 1';
+        const lg = A(ch, 'layout_gravity');
+        if (lg) {
+          const set = new Set(String(lg).split('|').map(s => s.trim()));
+          const has = (k) => set.has(k);
+          if (has('center')) { n.style.justifySelf = 'center'; n.style.alignSelf = 'center'; }
+          else {
+            if (has('center_horizontal')) n.style.justifySelf = 'center';
+            else if (has('end') || has('right')) n.style.justifySelf = 'end';
+            else if (has('start') || has('left')) n.style.justifySelf = 'start';
+            if (has('center_vertical')) n.style.alignSelf = 'center';
+            else if (has('bottom')) n.style.alignSelf = 'end';
+            else if (has('top')) n.style.alignSelf = 'start';
+          }
+        }
+        if (dp(A(ch, 'layout_width')) === 'match') { n.style.width = '100%'; }
+        node.appendChild(n);
+      }
+      if (tag === 'DrawerLayout') node.style.position = 'relative';
+      return node;
+    }
+
+    case 'ScrollView':
+    case 'HorizontalScrollView': {
+      const vertical = tag === 'ScrollView';
+      const node = C.mk('div', 'v');
+      node.style.overflow = 'auto';
+      node.style.webkitOverflowScrolling = 'touch';
+      applyCommon(el, node, ctx, 'scroll');
+      if (!node.style.height || node.style.height === 'auto') node.style.flex = '1 1 auto';
+      node.style.display = 'flex';
+      node.style.flexDirection = vertical ? 'column' : 'row';
+      const inner = C.mk('div');
+      inner.style.display = 'flex';
+      inner.style.flexDirection = vertical ? 'column' : 'row';
+      inner.style.minWidth = vertical ? '100%' : 'max-content';
+      inner.style.minHeight = '100%';
+      inner.style.flex = '0 0 auto';
+      for (const ch of el.children) {
+        const n = renderNode(ch, ctx, tag);
+        if (n) inner.appendChild(n);
+      }
+      node.appendChild(inner);
+      return node;
+    }
+
+    case 'CardView': {
+      const node = C.mk('div', 'v v-card');
+      applyCommon(el, node, ctx, 'frame');
+      const cr = dp(A(el, 'cardCornerRadius') ?? A(el, 'radius'));
+      if (typeof cr === 'number') node.style.borderRadius = cr + 'px';
+      const ce = dp(A(el, 'cardElevation'));
+      if (typeof ce === 'number') node.style.boxShadow = `0 ${Math.round(ce * .6)}px ${Math.round(ce * 1.6)}px -${Math.round(ce * .4)}px rgba(0,0,0,.30)`;
+      const cbg = A(el, 'cardBackgroundColor');
+      if (cbg) { const c = parseColor(cbg, ctx.res); if (c) node.style.background = c; }
+      node.style.overflow = 'hidden';
+      const inner = C.mk('div');
+      inner.style.display = 'flex';
+      inner.style.flexDirection = 'column';
+      inner.style.width = '100%';
+      for (const ch of el.children) {
+        const n = renderNode(ch, ctx, tag);
+        if (n) inner.appendChild(n);
+      }
+      node.appendChild(inner);
+      return node;
+    }
+
+    case 'AppBarLayout': {
+      const node = C.mk('div', 'v');
+      node.style.display = 'flex';
+      node.style.flexDirection = 'column';
+      applyCommon(el, node, ctx, 'appbar');
+      for (const ch of el.children) {
+        const n = renderNode(ch, ctx, tag);
+        if (n) node.appendChild(n);
+      }
+      return node;
+    }
+
+    case 'GridLayout': {
+      const node = C.mk('div', 'v');
+      applyCommon(el, node, ctx, 'grid');
+      const cols = parseInt(A(el, 'columnCount') || '0', 10);
+      node.style.display = 'grid';
+      node.style.gridTemplateColumns = cols > 0 ? `repeat(${cols},1fr)` : 'repeat(auto-fill,minmax(90px,1fr))';
+      node.style.alignItems = 'center';
+      for (const ch of el.children) {
+        const n = renderNode(ch, ctx, tag);
+        if (n) node.appendChild(n);
+      }
+      return node;
+    }
+  }
+  return null;
+}
+
+/* ===== android2.js ===== */
+/* ============================================================
+   android2.js · RelativeLayout / ConstraintLayout 约束求解
+   ============================================================ */
+
+function refId(v) { return v ? String(v).replace(/^@\+?id\//, '') : null; }
+function isTrue(el, n) { const v = A(el, n); return v === 'true' || v === '1'; }
+function num(v, d) { const x = dp(v); return typeof x === 'number' ? x : d; }
+
+/* ---------------- RelativeLayout ---------------- */
+function renderRelative(el, ctx) {
+  const node = C.mk('div', 'v');
+  node.style.position = 'relative';
+  applyCommon(el, node, ctx, 'rel');
+  const kids = [];
+  for (const ch of el.children) {
+    const n = renderNode(ch, ctx, 'rel');
+    if (!n) continue;
+    n.style.position = 'absolute';
+    n.style.left = '0'; n.style.top = '0';
+    node.appendChild(n);
+    kids.push({ el: ch, node: n });
+  }
+  ctx.pending.push({ kind: 'rel', node, kids });
+  return node;
+}
+
+function layoutRelative(job) {
+  const { node, kids } = job;
+  const W = node.clientWidth || 360;
+  const map = {};
+
+  for (const k of kids) {
+    const { el, node: n } = k;
+    if (n.style.display === 'none') continue;
+
+    // --- 宽度 ---
+    const wRaw = dp(A(el, 'layout_width'));
+    if (wRaw === 'match') { n.style.right = '0'; n.style.left = '0'; n.style.width = 'auto'; }
+    else if (typeof wRaw === 'number') n.style.width = wRaw + 'px';
+    else n.style.width = 'auto';
+
+    const hRaw = dp(A(el, 'layout_height'));
+    if (hRaw === 'match') { n.style.height = 'auto'; n.style.top = '0'; n.style.bottom = '0'; }
+    else if (typeof hRaw === 'number') n.style.height = hRaw + 'px';
+    else n.style.height = 'auto';
+
+    const curW = n.offsetWidth;
+    const curH = n.offsetHeight;
+
+    // --- 位置规则 ---
+    let left = null, top = null, useBottom = null, useRight = null;
+
+    if (isTrue(el, 'layout_alignParentTop')) top = 0;
+    if (isTrue(el, 'layout_alignParentLeft') || isTrue(el, 'layout_alignParentStart')) left = 0;
+    if (isTrue(el, 'layout_alignParentBottom')) useBottom = 0;
+    if (isTrue(el, 'layout_alignParentRight') || isTrue(el, 'layout_alignParentEnd')) useRight = 0;
+
+    const below = refId(A(el, 'layout_below'));
+    const above = refId(A(el, 'layout_above'));
+    const toRight = refId(A(el, 'layout_toRightOf') ?? A(el, 'layout_toEndOf'));
+    const toLeft = refId(A(el, 'layout_toLeftOf') ?? A(el, 'layout_toStartOf'));
+    const alTop = refId(A(el, 'layout_alignTop'));
+    const alBottom = refId(A(el, 'layout_alignBottom'));
+    const alLeft = refId(A(el, 'layout_alignLeft') ?? A(el, 'layout_alignStart'));
+    const alRight = refId(A(el, 'layout_alignRight') ?? A(el, 'layout_alignEnd'));
+
+    if (below && map[below]) top = map[below].bottom;
+    if (above && map[above]) top = map[above].top - curH;
+    if (toRight && map[toRight]) left = map[toRight].right;
+    if (toLeft && map[toLeft]) left = map[toLeft].left - curW;
+    if (alTop && map[alTop]) top = map[alTop].top;
+    if (alBottom && map[alBottom]) top = map[alBottom].bottom - curH;
+    if (alLeft && map[alLeft]) left = map[alLeft].left;
+    if (alRight && map[alRight]) left = map[alRight].right - curW;
+
+    // 居中
+    if (isTrue(el, 'layout_centerInParent')) {
+      n.style.left = '50%'; n.style.top = '50%';
+      n.style.transform = 'translate(-50%,-50%)';
+    } else if (isTrue(el, 'layout_centerHorizontal')) {
+      n.style.left = '50%';
+      n.style.transform = 'translateX(-50%)';
+      if (top != null) n.style.top = top + 'px';
+      else if (useBottom != null) n.style.bottom = useBottom + 'px';
+    } else if (isTrue(el, 'layout_centerVertical')) {
+      n.style.top = '50%';
+      const ty = left != null ? `translate(${left}px,-50%)` : 'translateY(-50%)';
+      n.style.transform = ty;
+      if (left != null) n.style.left = '0';
+    } else {
+      if (useBottom != null) n.style.bottom = useBottom + 'px'; else n.style.bottom = 'auto';
+      if (useRight != null) n.style.right = useRight + 'px'; else n.style.right = 'auto';
+      if (left != null) n.style.left = left + 'px';
+      if (top != null) n.style.top = top + 'px';
+    }
+
+    map[refId(A(el, 'id')) || ('_k' + kids.indexOf(k))] = {
+      left: n.offsetLeft, top: n.offsetTop,
+      right: n.offsetLeft + n.offsetWidth, bottom: n.offsetTop + n.offsetHeight
+    };
+  }
+
+  // 容器高度 = 最底部
+  let maxB = 0;
+  for (const k in map) maxB = Math.max(maxB, map[k].bottom);
+  const explicit = dp(A(job.node.parentElement ? null : null, 'x'));
+  if (!job.node.style.height || job.node.style.height === 'auto') {
+    job.node.style.minHeight = Math.max(maxB, 0) + 'px';
+  }
+}
+
+/* ---------------- ConstraintLayout ---------------- */
+function renderConstraint(el, ctx) {
+  const node = C.mk('div', 'v');
+  node.style.position = 'relative';
+  applyCommon(el, node, ctx, 'rel');
+  const kids = [];
+  for (const ch of el.children) {
+    const tag = shortTag(ch.tagName);
+    if (tag === 'Guideline' || tag === 'Barrier' || tag === 'ConstraintHelper') continue;
+    const n = renderNode(ch, ctx, 'rel');
+    if (!n) continue;
+    n.style.position = 'absolute';
+    n.style.left = '0'; n.style.top = '0';
+    node.appendChild(n);
+    kids.push({ el: ch, node: n });
+  }
+  ctx.pending.push({ kind: 'constraint', node, kids });
+  return node;
+}
+
+function layoutConstraint(job) {
+  const { node, kids } = job;
+  const W = node.clientWidth || 360;
+  const map = {};
+
+  const target = (v) => {
+    if (!v) return null;
+    if (v === 'parent') return 'parent';
+    const id = refId(v);
+    return (id && map[id]) ? id : null;
+  };
+
+  for (const k of kids) {
+    const { el, node: n } = k;
+    if (n.style.display === 'none') continue;
+
+    const wRaw = dp(A(el, 'layout_width'));
+    const hRaw = dp(A(el, 'layout_height'));
+    const wMatch = wRaw === 'match' || wRaw === 0;
+    const hMatch = hRaw === 'match' || hRaw === 0;
+
+    if (wMatch) { n.style.width = 'auto'; n.style.left = '0'; n.style.right = '0'; }
+    else if (typeof wRaw === 'number') { n.style.width = wRaw + 'px'; n.style.left = '0'; n.style.right = 'auto'; }
+    else { n.style.width = 'auto'; n.style.left = '0'; n.style.right = 'auto'; }
+
+    if (hMatch) { n.style.height = 'auto'; n.style.top = '0'; n.style.bottom = '0'; }
+    else if (typeof hRaw === 'number') { n.style.height = hRaw + 'px'; n.style.top = '0'; n.style.bottom = 'auto'; }
+    else { n.style.height = 'auto'; n.style.top = '0'; n.style.bottom = 'auto'; }
+
+    const mT = num(A(el, 'layout_marginTop'), 0);
+    const mB = num(A(el, 'layout_marginBottom'), 0);
+    const mS = num(A(el, 'layout_marginStart') ?? A(el, 'layout_marginLeft'), 0);
+    const mE = num(A(el, 'layout_marginEnd') ?? A(el, 'layout_marginRight'), 0);
+
+    // ---- 水平约束 ----
+    const hs = A(el, 'layout_constraintStart_toStartOf') ?? A(el, 'layout_constraintLeft_toLeftOf');
+    const hs2 = A(el, 'layout_constraintStart_toEndOf') ?? A(el, 'layout_constraintLeft_toRightOf');
+    const he = A(el, 'layout_constraintEnd_toEndOf') ?? A(el, 'layout_constraintRight_toRightOf');
+    const he2 = A(el, 'layout_constraintEnd_toStartOf') ?? A(el, 'layout_constraintRight_toLeftOf');
+    const hb = parseFloat(A(el, 'layout_constraintHorizontal_bias') ?? '0.5');
+
+    let L = null, R = null;
+    const edgeStart = (v) => {
+      const t = target(v);
+      if (t === 'parent') return 0;
+      if (t) return map[t].left;
+      return null;
+    };
+    const edgeEnd = (v) => {
+      const t = target(v);
+      if (t === 'parent') return W;
+      if (t) return map[t].right;
+      return null;
+    };
+    if (hs != null) L = edgeStart(hs);
+    if (hs2 != null) { const e = edgeEnd(hs2); if (e != null) L = e; }
+    if (he != null) R = edgeEnd(he);
+    if (he2 != null) { const s = edgeStart(he2); if (s != null) R = s; }
+
+    const curW = n.offsetWidth;
+    if (wMatch) {
+      const left = L != null ? L + mS : (mS || 0);
+      const right = R != null ? W - R + mE : (mE || 0);
+      n.style.left = left + 'px';
+      n.style.right = right + 'px';
+    } else {
+      let px = null;
+      if (L != null && R != null) px = L + (R - L - curW) * hb + mS * (1 - hb);
+      else if (L != null) px = L + mS;
+      else if (R != null) px = R - curW - mE;
+      if (px != null) n.style.left = Math.round(px) + 'px';
+      n.style.right = 'auto';
+    }
+
+    // ---- 垂直约束 ----
+    const vs = A(el, 'layout_constraintTop_toTopOf') ?? A(el, 'layout_constraintBaseline_toBaselineOf');
+    const vs2 = A(el, 'layout_constraintTop_toBottomOf');
+    const ve = A(el, 'layout_constraintBottom_toBottomOf');
+    const ve2 = A(el, 'layout_constraintBottom_toTopOf');
+    const vb = parseFloat(A(el, 'layout_constraintVertical_bias') ?? '0.5');
+
+    let T = null, B = null;
+    const topOf = (v) => {
+      const t = target(v);
+      if (t === 'parent') return 0;
+      if (t) return map[t].top;
+      return null;
+    };
+    const botOf = (v) => {
+      const t = target(v);
+      if (t === 'parent') return node.clientHeight || W;
+      if (t) return map[t].bottom;
+      return null;
+    };
+    if (vs != null) T = topOf(vs);
+    if (vs2 != null) { const b = botOf(vs2); if (b != null) T = b; }
+    if (ve != null) B = botOf(ve);
+    if (ve2 != null) { const t = topOf(ve2); if (t != null) B = t; }
+
+    const curH = n.offsetHeight;
+    if (hMatch) {
+      const top = T != null ? T + mT : (mT || 0);
+      const bottom = B != null ? (node.clientHeight - B) + mB : (mB || 0);
+      n.style.top = top + 'px';
+      n.style.bottom = bottom + 'px';
+    } else {
+      let py = null;
+      if (T != null && B != null) py = T + (B - T - curH) * vb + mT * (1 - vb);
+      else if (T != null) py = T + mT;
+      else if (B != null) py = B - curH - mB;
+      if (py != null) n.style.top = Math.round(py) + 'px';
+      n.style.bottom = 'auto';
+    }
+
+    map[refId(A(el, 'id')) || ('_c' + kids.indexOf(k))] = {
+      left: n.offsetLeft, top: n.offsetTop,
+      right: n.offsetLeft + n.offsetWidth, bottom: n.offsetTop + n.offsetHeight
+    };
+  }
+
+  let maxB = 0;
+  for (const k in map) maxB = Math.max(maxB, map[k].bottom);
+  if (!node.style.height || node.style.height === 'auto') {
+    node.style.minHeight = Math.max(maxB, 0) + 'px';
+  }
+}
+
+/* ---------------- 延迟布局flush ---------------- */
+function flushPending(ctx) {
+  if (!ctx || !ctx.pending || !ctx.pending.length) return true;
+  // 容器还没布局（宽度/高度为 0）时不要动，否则会把元素算到屏幕外
+  const probe = ctx.pending[0].node;
+  if (probe && probe.clientWidth === 0 && probe.clientHeight === 0) return false;
+  const jobs = ctx.pending;
+  ctx.pending = [];
+  window.__L = window.__L || [];
+  window.__L.push('flush n=' + jobs.length + ' [' +
+    jobs.map(j => j.kind + (j.node && j.node.isConnected ? '' : '!DETACH')).join(',') + ']');
+  for (const job of jobs) {
+    if (!job.node.isConnected) continue;
+    try {
+      if (job.kind === 'rel') { layoutRelative(job); }
+      else if (job.kind === 'constraint') {
+        layoutConstraint(job);   // 第一轮：确定尺寸与 parent 约束
+        layoutConstraint(job);   // 第二轮：兄弟元素已就位，修正相对约束
+        layoutConstraint(job);   // 第三轮：链式依赖基本收敛
+      }
+    } catch (e) { console.warn('layout fail', e); }
+  }
+  return true;
+}
+
+/* ===== android3.js ===== */
+/* ============================================================
+   android3.js · 叶子控件渲染
+   ============================================================ */
+
+const CTX_GET = (ctx) => ctx.project || ctx.res || {};
+
+function txt(el, ctx) {
+  const raw = A(el, 'text') ?? A(el, 'tools:text') ?? A(el, 'hint') ?? A(el, 'title') ??
+    A(el, 'app:title') ?? (el.children.length === 0 ? (el.textContent || '').trim() : '');
+  return resolveText(raw, ctx.res);
+}
+
+function applyTextStyle(el, node, ctx, defSize) {
+  const fs = num(A(el, 'textSize'), 0);
+  node.style.fontSize = (fs || defSize || 14) + 'px';
+  const tc = parseColor(A(el, 'textColor'), ctx.res);
+  if (tc) node.style.color = tc;
+  const ts = String(A(el, 'textStyle') || '');
+  if (ts.includes('bold')) node.style.fontWeight = '700';
+  if (ts.includes('italic')) node.style.fontStyle = 'italic';
+  const g = String(A(el, 'gravity') || '');
+  if (g.includes('center')) node.style.textAlign = 'center';
+  else if (g.includes('right') || g.includes('end')) node.style.textAlign = 'right';
+  const max = parseInt(A(el, 'maxLines') || '0', 10);
+  if (max > 0) {
+    node.style.overflow = 'hidden';
+    node.style.display = '-webkit-box';
+    node.style.webkitLineClamp = String(max);
+    node.style.webkitBoxOrient = 'vertical';
+  }
+  const ell = A(el, 'ellipsize');
+  if (ell && !max) { node.style.overflow = 'hidden'; node.style.textOverflow = 'ellipsis'; node.style.whiteSpace = 'nowrap'; }
+  const ls = num(A(el, 'lineSpacingExtra'), 0);
+  if (ls) node.style.lineHeight = ((fs || defSize || 14) + ls) + 'px';
+  const lh = num(A(el, 'lineHeight'), 0);
+  if (lh) node.style.lineHeight = lh + 'px';
+}
+
+/* ---------------- 分派 ---------------- */
+function renderLeaf(el, tag, ctx, parentTag) {
+  switch (tag) {
+    case 'TextView': return vTextView(el, ctx);
+    case 'Button': return vButton(el, ctx);
+    case 'EditText': return vEditText(el, ctx);
+    case 'ImageView': case 'ImageButton': return vImage(el, ctx, tag);
+    case 'CheckBox': case 'RadioButton': case 'CheckedTextView': return vCheck(el, ctx, tag);
+    case 'Switch': case 'ToggleButton': return vSwitch(el, ctx);
+    case 'ProgressBar': case 'CircularProgressIndicator': case 'LinearProgressIndicator': return vProgress(el, ctx);
+    case 'SeekBar': return vSeekBar(el, ctx);
+    case 'RatingBar': return vRating(el, ctx);
+    case 'Spinner': return vSpinner(el, ctx);
+    case 'View': case 'Space': return vView(el, ctx);
+    case 'Toolbar': return vToolbar(el, ctx);
+    case 'TabLayout': return vTabs(el, ctx);
+    case 'BottomNavigationView': return vBottomNav(el, ctx);
+    case 'RecyclerView': case 'ListView': case 'GridView': return vRecycler(el, ctx, tag);
+    case 'FloatingActionButton': return vFab(el, ctx);
+    case 'WebView': return vWebView(el, ctx);
+    case 'ViewPager': return vPager(el, ctx);
+    case 'TextInputLayout': return vTextInputLayout(el, ctx);
+    case 'TextInputEditText': return vEditText(el, ctx);
+    case 'SearchView': return vSearch(el, ctx);
+    case 'Chip': case 'ChipGroup': return vChip(el, ctx, tag);
+    case 'ImageSwitcher': case 'AdapterView': case 'ViewAnimator': return vFrameWrap(el, ctx);
+    case 'include': return vInclude(el, ctx);
+    case 'FragmentContainerView': return vFrameWrap(el, ctx);
+    case 'TabItem': case 'Guideline': case 'Barrier': case 'ViewStub': return C.mk('div');
+    default:
+      if (/Layout$/.test(tag)) return vFrameWrap(el, ctx);
+      return vTextView(el, ctx, tag);
+  }
+}
+
+/* ---------------- 具体控件 ---------------- */
+function vTextView(el, ctx, tag) {
+  const node = C.mk('div', 'v v-text');
+  const t = txt(el, ctx);
+  if (t) node.textContent = t;
+  applyTextStyle(el, node, ctx, 14);
+  applyCommon(el, node, ctx, 'col');
+  if (node.style.width === 'auto' || !node.style.width) node.style.flexShrink = '0';
+  if (tag) node.dataset.unknown = tag;
+  return node;
+}
+
+function vButton(el, ctx) {
+  const node = C.mk('div', 'v v-btn');
+  node.textContent = txt(el, ctx) || '按钮';
+  applyTextStyle(el, node, ctx, 14);
+  applyCommon(el, node, ctx, 'col');
+  const style = String(A(el, 'style') || '');
+  if (/Text|Borderless/i.test(style)) node.classList.add('text');
+  else if (/Outlined/i.test(style)) node.classList.add('outline');
+  else if (/Flat|Widget\.AppCompat\.Button/i.test(style) && !/Material/i.test(style)) node.classList.add('flat');
+  const bt = parseColor(A(el, 'backgroundTint') ?? A(el, 'app:backgroundTint'), ctx.res);
+  if (bt && !node.classList.contains('text') && !node.classList.contains('outline')) node.style.background = bt;
+  const cr = num(A(el, 'cornerRadius') ?? A(el, 'app:cornerRadius'), 0);
+  if (cr) node.style.borderRadius = cr + 'px';
+  if (node.style.width === 'auto') node.style.width = 'auto';
+  node.style.flexShrink = '0';
+  node.setAttribute('role', 'button');
+  return node;
+}
+
+function vEditText(el, ctx) {
+  const node = C.mk('input', 'v v-input');
+  const hint = resolveText(A(el, 'hint'), ctx.res);
+  const val = resolveText(A(el, 'text'), ctx.res);
+  node.placeholder = hint || '';
+  if (val) node.value = val;
+  const it = String(A(el, 'inputType') || '');
+  if (/number|phone|Decimal/i.test(it)) node.type = 'tel';
+  else if (/Password|VisiblePassword/i.test(it) && /Password/.test(it)) node.type = 'password';
+  if (/multiLine/i.test(it) || /textMultiLine/.test(it)) {
+    const ta = document.createElement('textarea');
+    ta.className = 'v v-input';
+    ta.placeholder = hint || '';
+    ta.value = val || '';
+    ta.rows = 3;
+    ta.style.height = 'auto';
+    ta.style.minHeight = '68px';
+    applyCommon(el, ta, ctx, 'col');
+    ta.style.fontSize = (num(A(el, 'textSize'), 0) || 14) + 'px';
+    return ta;
+  }
+  const fs = num(A(el, 'textSize'), 0);
+  if (fs) node.style.fontSize = fs + 'px';
+  const tc = parseColor(A(el, 'textColor'), ctx.res);
+  if (tc) node.style.color = tc;
+  applyCommon(el, node, ctx, 'col');
+  const g = String(A(el, 'gravity') || '');
+  if (g.includes('center')) node.style.textAlign = 'center';
+  node.style.outline = 'none';
+  return node;
+}
+
+function vImage(el, ctx, tag) {
+  const node = C.mk('div', 'v v-img');
+  const src = A(el, 'src') ?? A(el, 'srcCompat') ?? A(el, 'app:srcCompat') ?? A(el, 'tools:src');
+  const scale = String(A(el, 'scaleType') || '');
+  if (scale.includes('centerCrop')) node.style.setProperty('--fit', 'cover');
+  else if (scale.includes('fitXY')) node.style.setProperty('--fit', 'fill');
+  else node.style.setProperty('--fit', 'contain');
+
+  if (src && /^https?:\/\//.test(src)) {
+    const img = document.createElement('img');
+    img.src = src; img.loading = 'lazy';
+    img.onerror = () => { img.remove(); node.textContent = '加载失败'; };
+    node.appendChild(img);
+  } else if (src) {
+    node.textContent = String(src).replace(/^@(drawable|mipmap)\//, '').replace(/^@android:drawable\//, '');
+  } else {
+    node.textContent = '图片';
+  }
+  applyCommon(el, node, ctx, 'col');
+  if (!node.style.width || node.style.width === 'auto') node.style.minWidth = '44px';
+  if (!node.style.height || node.style.height === 'auto') node.style.minHeight = '44px';
+  if (tag === 'ImageButton') { node.style.borderRadius = '50%'; node.style.cursor = 'pointer'; }
+  const tint = parseColor(A(el, 'tint') ?? A(el, 'app:tint'), ctx.res);
+  if (tint) node.style.color = tint;
+  return node;
+}
+
+function vCheck(el, ctx, tag) {
+  const wrap = C.mk('label', 'v v-label');
+  const box = C.mk('span', 'v-check');
+  const checked = isTrue(el, 'checked') || A(el, 'android:checked') === 'true';
+  if (checked) box.classList.add('on');
+  if (tag === 'RadioButton') { box.style.borderRadius = '50%'; box.style.width = '18px'; box.style.height = '18px'; }
+  const t = txt(el, ctx);
+  const span = C.mk('span', 'v-text');
+  span.textContent = t || '';
+  applyTextStyle(el, span, ctx, 14);
+  wrap.appendChild(box); wrap.appendChild(span);
+  applyCommon(el, wrap, ctx, 'col');
+  box.addEventListener('click', (e) => {
+    e.preventDefault();
+    box.classList.toggle('on');
+    if (tag === 'RadioButton') {
+      const parent = wrap.parentElement;
+      if (parent) [...parent.querySelectorAll('.v-check')].forEach(b => { if (b !== box) b.classList.remove('on'); });
+    }
+    fireEvent(wrap, 'click');
+  });
+  return wrap;
+}
+
+function vSwitch(el, ctx) {
+  const wrap = C.mk('label', 'v v-label');
+  const sw = C.mk('span', 'v-switch');
+  if (isTrue(el, 'checked')) sw.classList.add('on');
+  sw.appendChild(C.mk('i'));
+  const t = txt(el, ctx);
+  const span = C.mk('span', 'v-text'); span.textContent = t || '';
+  applyTextStyle(el, span, ctx, 14);
+  wrap.appendChild(sw); wrap.appendChild(span);
+  wrap.style.gap = '10px';
+  applyCommon(el, wrap, ctx, 'col');
+  sw.addEventListener('click', (e) => { e.preventDefault(); sw.classList.toggle('on'); fireEvent(wrap, 'change'); });
+  return wrap;
+}
+
+function vProgress(el, ctx) {
+  const node = C.mk('div', 'v v-progress');
+  const indet = isTrue(el, 'indeterminate');
+  const style = String(A(el, 'style') || '');
+  if (indet || /Circular/i.test(style) || /Horizontal/.test(style) === false && /Circular/.test(el.tagName)) {
+    if (indet || /Circular/.test(style)) { node.classList.add('circ'); node.appendChild(C.mk('i')); return node; }
+  }
+  const max = num(A(el, 'max'), 100) || 100;
+  const p = num(A(el, 'progress'), 0);
+  const bar = C.mk('i');
+  bar.style.width = Math.max(0, Math.min(100, (p / max) * 100)) + '%';
+  node.appendChild(bar);
+  const h = num(A(el, 'progressTint') ? null : null, 0);
+  applyCommon(el, node, ctx, 'col');
+  if (node.style.height === 'auto' || !node.style.height) node.style.height = '4px';
+  node.style.minHeight = '4px';
+  return node;
+}
+
+function vSeekBar(el, ctx) {
+  const wrap = C.mk('div', 'v');
+  wrap.style.display = 'flex';
+  wrap.style.alignItems = 'center';
+  wrap.style.minHeight = '30px';
+  const inp = document.createElement('input');
+  inp.type = 'range';
+  inp.style.width = '100%';
+  inp.style.accentColor = '#3d8bff';
+  inp.min = '0';
+  inp.max = String(num(A(el, 'max'), 100));
+  inp.value = String(num(A(el, 'progress'), 30));
+  wrap.appendChild(inp);
+  applyCommon(el, wrap, ctx, 'col');
+  return wrap;
+}
+
+function vRating(el, ctx) {
+  const wrap = C.mk('div', 'v');
+  wrap.style.display = 'flex'; wrap.style.gap = '3px';
+  const n = num(A(el, 'numStars'), 5) || 5;
+  const r = num(A(el, 'rating'), 0);
+  for (let i = 0; i < n; i++) {
+    const s = C.mk('span');
+    s.textContent = '★';
+    s.style.fontSize = '20px';
+    s.style.color = i < r ? '#ffb400' : 'rgba(0,0,0,.22)';
+    wrap.appendChild(s);
+  }
+  applyCommon(el, wrap, ctx, 'col');
+  return wrap;
+}
+
+function vSpinner(el, ctx) {
+  const node = C.mk('div', 'v v-spinner');
+  const first = el.querySelector('item');
+  const t = first ? resolveText(first.textContent, ctx.res) : (A(el, 'entries') ? '选择…' : '选择');
+  const span = C.mk('span'); span.textContent = t || '选择';
+  node.appendChild(span);
+  applyCommon(el, node, ctx, 'col');
+  if (!node.style.width || node.style.width === 'auto') node.style.width = 'auto';
+  return node;
+}
+
+function vView(el, ctx) {
+  const node = C.mk('div', 'v');
+  const bg = A(el, 'background');
+  applyCommon(el, node, ctx, 'col');
+  const wRaw = dp(A(el, 'layout_width')), hRaw = dp(A(el, 'layout_height'));
+  if (typeof hRaw === 'number' && hRaw > 0 && (!bg)) {
+    if (hRaw <= 3) { node.classList.add('v-divider'); node.style.height = hRaw + 'px'; }
+  }
+  if (typeof hRaw !== 'number' && typeof wRaw !== 'number') { node.style.height = '0px'; }
+  if (typeof wRaw !== 'number' && typeof hRaw !== 'number') { node.style.width = '0px'; }
+  node.style.minWidth = '0'; node.style.minHeight = '0';
+  return node;
+}
+
+function vToolbar(el, ctx) {
+  const node = C.mk('div', 'v v-toolbar');
+  const title = resolveText(A(el, 'title') ?? A(el, 'app:title') ?? A(el, 'tools:title') ?? A(el, 'text'), ctx.res) || '';
+  const nav = A(el, 'navigationIcon') ?? A(el, 'app:navigationIcon');
+  if (nav) {
+    const ic = C.mk('span', 'tb-icon');
+    ic.textContent = '←';
+    node.appendChild(ic);
+  }
+  const ti = C.mk('div', 'tb-title'); ti.textContent = title;
+  node.appendChild(ti);
+  // menu
+  const menuRef = A(el, 'menu') ?? A(el, 'app:menu');
+  if (menuRef && ctx.project?.menus) {
+    const name = String(menuRef).replace(/^@menu\//, '');
+    const menu = ctx.project.menus[name];
+    if (menu) {
+      for (const it of menu.querySelectorAll('item')) {
+        const sp = C.mk('span', 'tb-icon');
+        sp.textContent = (it.getAttribute('android:title') || '').slice(0, 2);
+        node.appendChild(sp);
+      }
+    }
+  }
+  const bgc = parseColor(A(el, 'background'), ctx.res);
+  if (bgc) node.style.background = bgc;
+  else if (isTrue(el, 'app:titleTextColor')) node.classList.add('primary');
+  applyCommon(el, node, ctx, 'col');
+  return node;
+}
+
+function vTabs(el, ctx) {
+  const node = C.mk('div', 'v v-tabs');
+  let labels = [];
+  const tabText = A(el, 'tabText') ?? A(el, 'app:tabText');
+  const items = el.querySelectorAll('TabItem');
+  if (items.length) {
+    items.forEach(it => labels.push(resolveText(A(it, 'text'), ctx.res) || 'Tab'));
+  } else if (tabText) {
+    labels = [tabText];
+  } else {
+    labels = ['推荐', '关注', '热门'];
+  }
+  labels.forEach((l, i) => {
+    const t = C.mk('div', 'tab' + (i === 0 ? ' on' : ''));
+    t.textContent = l;
+    t.addEventListener('click', () => {
+      [...node.querySelectorAll('.tab')].forEach(x => x.classList.remove('on'));
+      t.classList.add('on');
+    });
+    node.appendChild(t);
+  });
+  applyCommon(el, node, ctx, 'col');
+  return node;
+}
+
+function vBottomNav(el, ctx) {
+  const node = C.mk('div', 'v v-bottomnav');
+  let items = [];
+  const menuRef = A(el, 'menu') ?? A(el, 'app:menu');
+  if (menuRef && ctx.project?.menus) {
+    const menu = ctx.project.menus[String(menuRef).replace(/^@menu\//, '')];
+    if (menu) items = [...menu.querySelectorAll('item')].map(it => it.getAttribute('android:title') || '');
+  }
+  if (!items.length) items = ['首页', '发现', '消息', '我的'];
+  items.forEach((t, i) => {
+    const b = C.mk('div', 'bn' + (i === 0 ? ' on' : ''));
+    const ic = C.mk('span', 'ic');
+    const lb = C.mk('span'); lb.textContent = t;
+    b.appendChild(ic); b.appendChild(lb);
+    b.addEventListener('click', () => {
+      [...node.querySelectorAll('.bn')].forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+    });
+    node.appendChild(b);
+  });
+  applyCommon(el, node, ctx, 'col');
+  return node;
+}
+
+function findItemLayout(project, selfName) {
+  if (!project) return null;
+  const names = Object.keys(project.layouts);
+  const cands = names.filter(n => n !== selfName && /item|row|cell|list_/i.test(n));
+  return cands[0] || null;
+}
+
+function vRecycler(el, ctx, tag) {
+  const node = C.mk('div', 'v v-recycler');
+  applyCommon(el, node, ctx, 'col');
+  node.style.overflow = 'hidden';
+  const count = tag === 'GridView' ? 6 : 6;
+  const itemName = findItemLayout(ctx.project, ctx.currentLayout);
+  if (tag === 'GridView') {
+    node.style.display = 'grid';
+    node.style.gridTemplateColumns = `repeat(${num(A(el, 'numColumns'), 2)},1fr)`;
+    node.style.gap = '6px';
+    node.style.padding = '8px';
+  }
+  for (let i = 0; i < count; i++) {
+    if (itemName) {
+      const lay = ctx.project.layouts[itemName];
+      const sub = { ...ctx, pending: [], currentLayout: itemName };
+      const n = renderNode(lay.root, sub, 'col');
+      const holder = C.mk('div');
+      if (n) holder.appendChild(n);
+      holder.style.flex = '0 0 auto';
+      node.appendChild(holder);
+      flushPending(sub);
+    } else {
+      const it = C.mk('div', 'v-item');
+      const av = C.mk('div', 'av');
+      const tx = C.mk('div', 'tx');
+      const b = C.mk('b'); b.textContent = ['项目 ' + (i + 1), '小明', '系统通知', '更新日志', '设计稿', '周报'][i % 6];
+      const sp = C.mk('span'); sp.textContent = ['刚刚 · 这是第 ' + (i + 1) + ' 条内容', '2 小时前', '昨天', '3 天前', '上周', '更早'][i % 6];
+      tx.appendChild(b); tx.appendChild(sp);
+      it.appendChild(av); it.appendChild(tx);
+      node.appendChild(it);
+    }
+  }
+  return node;
+}
+
+function vFab(el, ctx) {
+  const node = C.mk('div', 'v v-fab');
+  node.textContent = '+';
+  if (node.style.position !== 'absolute') node.style.position = 'absolute';
+  applyCommon(el, node, ctx, 'fab');
+  node.style.position = 'absolute';
+  const g = String(A(el, 'layout_gravity') || 'bottom|end');
+  if (!g.includes('top')) node.style.bottom = '16px'; else { node.style.bottom = 'auto'; node.style.top = '16px'; }
+  if (!g.includes('start') && !g.includes('left')) node.style.right = '16px';
+  const bg = parseColor(A(el, 'backgroundTint') ?? A(el, 'app:backgroundTint'), ctx.res);
+  if (bg) node.style.background = bg;
+  return node;
+}
+
+function vWebView(el, ctx) {
+  const node = C.mk('div', 'v v-img');
+  node.textContent = 'WebView';
+  node.style.minHeight = '120px';
+  applyCommon(el, node, ctx, 'col');
+  const url = A(el, 'url') ?? A(el, 'app:url');
+  if (url) node.dataset.url = url;
+  return node;
+}
+
+function vPager(el, ctx) {
+  const node = C.mk('div', 'v');
+  applyCommon(el, node, ctx, 'col');
+  node.style.overflow = 'hidden';
+  node.style.display = 'flex';
+  node.style.flexDirection = 'column';
+  const first = el.children[0];
+  if (first) {
+    const n = renderNode(first, ctx, 'col');
+    if (n) node.appendChild(n);
+  }
+  return node;
+}
+
+function vTextInputLayout(el, ctx) {
+  const box = C.mk('div', 'v');
+  box.style.display = 'flex'; box.style.flexDirection = 'column'; box.style.gap = '4px';
+  const hint = resolveText(A(el, 'hint'), ctx.res);
+  const child = el.querySelector('EditText') || el.querySelector('TextInputEditText');
+  if (hint) {
+    const lb = C.mk('div');
+    lb.textContent = hint;
+    lb.style.fontSize = '11.5px';
+    lb.style.color = '#3d8bff';
+    lb.style.paddingLeft = '4px';
+    box.appendChild(lb);
+  }
+  if (child) box.appendChild(vEditText(child, ctx));
+  else {
+    const inp = C.mk('input', 'v v-input');
+    box.appendChild(inp);
+  }
+  applyCommon(el, box, ctx, 'col');
+  return box;
+}
+
+function vSearch(el, ctx) {
+  const wrap = C.mk('div', 'v');
+  wrap.style.display = 'flex'; wrap.style.alignItems = 'center'; wrap.style.gap = '8px';
+  wrap.style.background = 'rgba(0,0,0,.05)';
+  wrap.style.borderRadius = '22px';
+  wrap.style.padding = '0 14px';
+  wrap.style.minHeight = '44px';
+  const ic = C.mk('span'); ic.textContent = '⌕'; ic.style.fontSize = '18px'; ic.style.opacity = '.5';
+  const inp = C.mk('input');
+  inp.style.flex = '1'; inp.style.border = 'none'; inp.style.background = 'transparent';
+  inp.style.outline = 'none'; inp.style.fontSize = '14px'; inp.style.color = 'inherit';
+  inp.placeholder = resolveText(A(el, 'queryHint') ?? A(el, 'hint'), ctx.res) || '搜索';
+  wrap.appendChild(ic); wrap.appendChild(inp);
+  applyCommon(el, wrap, ctx, 'col');
+  return wrap;
+}
+
+function vChip(el, ctx, tag) {
+  if (tag === 'ChipGroup') {
+    const node = C.mk('div', 'v');
+    node.style.display = 'flex'; node.style.flexWrap = 'wrap'; node.style.gap = '7px';
+    applyCommon(el, node, ctx, 'col');
+    for (const ch of el.children) { const n = renderNode(ch, ctx, 'col'); if (n) node.appendChild(n); }
+    return node;
+  }
+  const node = C.mk('div', 'v');
+  node.style.display = 'inline-flex'; node.style.alignItems = 'center';
+  node.style.padding = '7px 13px'; node.style.borderRadius = '16px';
+  node.style.background = 'rgba(61,139,255,.12)';
+  node.style.color = '#3d8bff'; node.style.fontSize = '12.5px';
+  node.style.border = '1px solid rgba(61,139,255,.35)';
+  node.textContent = txt(el, ctx) || '标签';
+  applyCommon(el, node, ctx, 'col');
+  node.style.width = 'auto';
+  return node;
+}
+
+function vFrameWrap(el, ctx) {
+  const node = C.mk('div', 'v');
+  node.style.display = 'flex'; node.style.flexDirection = 'column';
+  applyCommon(el, node, ctx, 'col');
+  for (const ch of el.children) { const n = renderNode(ch, ctx, 'col'); if (n) node.appendChild(n); }
+  return node;
+}
+
+function vInclude(el, ctx) {
+  const ref = A(el, 'layout');
+  if (!ref || !ctx.project) return C.mk('div');
+  const name = String(ref).replace(/^@layout\//, '');
+  const lay = ctx.project.layouts[name];
+  if (!lay) {
+    const ph = C.mk('div', 'v v-img');
+    ph.textContent = '‹' + name + '›';
+    return ph;
+  }
+  const node = C.mk('div', 'v');
+  node.style.display = 'flex'; node.style.flexDirection = 'column';
+  applyCommon(el, node, ctx, 'col');
+  const n = renderNode(lay.root, ctx, 'col');
+  if (n) node.appendChild(n);
+  return node;
+}
+
+/* 事件：让逻辑模拟能挂上来 */
+const EVENT_HOOKS = [];
+function fireEvent(node, type) {
+  const id = node.dataset.id;
+  for (const h of EVENT_HOOKS) h(node, type, id);
+}
+
+/* ===== logic.js ===== */
+/* ============================================================
+   logic.js · 从 Java / Kotlin 里提取交互，让界面"活"起来
+   说明：这是启发式近似，不是真的解释执行。
+   能处理：findViewById / viewBinding 变量、setText / text=、
+          setVisibility、setOnClickListener、Toast
+   ============================================================ */
+
+function camelToSnake(s) {
+  return s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/([A-Z])([A-Z][a-z])/g, '$1_$2').toLowerCase();
+}
+
+/* 从代码里建立 变量名 -> viewId 的映射 */
+function buildVarMap(code) {
+  const map = {};
+  // Java: TextView tv = (TextView) findViewById(R.id.tv_name);
+  let re = /(?:(\w+(?:\.\w+)*)\s+)?(\w+)\s*=\s*(?:\(\s*\w+\s*\)\s*)?findViewById\s*(?:<([^>]*)>)?\s*\(\s*R\.id\.(\w+)\s*\)/g;
+  let m;
+  while ((m = re.exec(code))) {
+    if (m[1] && /^(if|while|for|return|val|var)$/.test(m[1])) continue;
+    if (m[2]) map[m[2]] = m[4];
+  }
+  // Kotlin: val tv: TextView = findViewById(R.id.tv)
+  re = /(?:val|var)\s+(\w+)\s*(?::\s*[\w.<>?]+)?\s*=\s*findViewById\s*(?:<([^>]*)>)?\s*\(\s*R\.id\.(\w+)\s*\)/g;
+  while ((m = re.exec(code))) map[m[1]] = m[3];
+  // Butterknife / kotlin synthetics 忽略
+  return map;
+}
+
+/* 把变量名解析成 viewId */
+function resolveVar(name, varMap) {
+  if (varMap[name]) return varMap[name];
+  // binding 风格：binding.tvTitle / mBinding.btnOk
+  const last = name.split('.').pop();
+  if (varMap[last]) return varMap[last];
+  const snake = camelToSnake(last);
+  return snake;
+}
+
+/* 在指定作用域里找出 setText / text= / visibility 语句 */
+function extractStatements(block, varMap) {
+  const ops = [];
+  let m;
+
+  // .setText("...")
+  let re = /(\w+(?:\.\w+)?)\s*\.\s*setText\s*\(\s*([^)]{0,200}?)\)/g;
+  while ((m = re.exec(block))) {
+    ops.push({ id: resolveVar(m[1], varMap), kind: 'text', value: cleanupStr(m[2]) });
+  }
+  // Kotlin .text = "..."
+  re = /(\w+(?:\.\w+)?)\s*\.\s*text\s*=\s*([^\n;]{0,200})/g;
+  while ((m = re.exec(block))) {
+    if (/\.setText/.test(m[0])) continue;
+    ops.push({ id: resolveVar(m[1], varMap), kind: 'text', value: cleanupStr(m[2]) });
+  }
+  // visibility = View.GONE / setVisibility(View.GONE)
+  re = /(\w+(?:\.\w+)?)\s*\.\s*(?:visibility\s*=\s*|setVisibility\s*\(\s*)(?:android\.view\.)?View\.(VISIBLE|INVISIBLE|GONE)/g;
+  while ((m = re.exec(block))) {
+    ops.push({ id: resolveVar(m[1], varMap), kind: 'vis', value: m[2] });
+  }
+  // enabled
+  re = /(\w+(?:\.\w+)?)\s*\.\s*(?:isEnabled|enabled)\s*=\s*(true|false)/g;
+  while ((m = re.exec(block))) {
+    ops.push({ id: resolveVar(m[1], varMap), kind: 'enabled', value: m[2] });
+  }
+  // Toast
+  re = /Toast\s*\.\s*makeText\s*\([^,]+,\s*([^,)]+)/g;
+  while ((m = re.exec(block))) {
+    ops.push({ id: null, kind: 'toast', value: cleanupStr(m[1]) });
+  }
+  return ops;
+}
+
+function cleanupStr(v) {
+  let s = String(v || '').trim();
+  // getString(R.string.x)
+  const g = s.match(/getString\s*\(\s*R\.string\.(\w+)\s*\)/);
+  if (g) return '@string/' + g[1];
+  if (/^R\.string\.(\w+)$/.test(s)) return '@string/' + s.split('.').pop();
+  s = s.replace(/^["'`]/, '').replace(/["'`]$/, '');
+  s = s.replace(/\\n/g, '\n').replace(/\\"/g, '"');
+  if (/^\$\{/.test(s)) s = s.replace(/^\$\{|\}$/g, '');
+  return s;
+}
+
+/* 从 block 里取出 { ... } 内容（括号配平） */
+function takeBraceBlock(src, fromIdx) {
+  let i = src.indexOf('{', fromIdx);
+  if (i < 0) return '';
+  let depth = 0;
+  for (let j = i; j < src.length; j++) {
+    const c = src[j];
+    if (c === '{') depth++;
+    else if (c === '}') { depth--; if (depth === 0) return src.slice(i + 1, j); }
+  }
+  return src.slice(i + 1);
+}
+
+/* 提取所有点击处理器：id -> block 文本 */
+function extractClickHandlers(code, varMap) {
+  const out = {};
+  let m;
+  const re = /(\w+(?:\.\w+)?)\s*\.\s*setOnClickListener\s*(?:\([^)]*\))?\s*/g;
+  while ((m = re.exec(code))) {
+    const name = m[1];
+    let id = resolveVar(name, varMap);
+    if (!/^[a-z0-9_]+$/.test(id)) continue;
+    const block = takeBraceBlock(code, m.index + m[0].length);
+    if (!block) continue;
+    out[id] = (out[id] || '') + '\n' + block;
+  }
+  // 也支持 lambda 里直接 findViewById(...).setOnClickListener
+  return out;
+}
+
+/* ---------------- 应用到 DOM ---------------- */
+function applyLogic(project, layoutName, rootDom, res) {
+  EVENT_HOOKS.length = 0;
+  if (!project || !project.code.length) return { ops: 0, clicks: 0 };
+
+  // 找最相关的源码文件
+  let code = null;
+  const hit = project.code.find(c => {
+    const re = new RegExp('setContentView\\s*\\(\\s*R\\.layout\\.' + layoutName + '\\s*\\)');
+    const re2 = new RegExp('R\\.layout\\.' + layoutName + '\\b');
+    const re3 = new RegExp('inflate\\s*\\([^)]{0,60}' + layoutName);
+    return re.test(c.content) || re2.test(c.content) || re3.test(c.content);
+  });
+  code = hit ? hit.content : (project.code.length === 1 ? project.code[0].content : (project.code[0] || {}).content);
+  if (!code) return { ops: 0, clicks: 0 };
+
+  const varMap = buildVarMap(code);
+  const byId = (id) => rootDom.querySelector(`[data-id="${id}"]`);
+
+  // ---- 1. onCreate 里的初始赋值（取最后一个 setOnClickListener 之前的部分）----
+  const initEnd = code.search(/\.setOnClickListener/);
+  const initPart = initEnd > 0 ? code.slice(0, initEnd) : code;
+  const initOps = extractStatements(initPart, varMap);
+  let applied = 0;
+  for (const op of initOps) {
+    if (op.kind === 'toast') continue;
+    applied += applyOp(op, byId, res) ? 1 : 0;
+  }
+
+  // ---- 2. 点击处理器 ----
+  const handlers = extractClickHandlers(code, varMap);
+  let clickCount = 0;
+  for (const id in handlers) {
+    clickCount++;
+    const blockOps = extractStatements(handlers[id], varMap);
+    EVENT_HOOKS.push((node, type, nodeId) => {
+      if (nodeId !== id) return;
+      if (type !== 'click' && type !== 'change') return;
+      for (const op of blockOps) op.kind === 'toast' ? toast(op.value) : applyOp(op, byId, res);
+    });
+  }
+
+  // 也把点击绑定到真实 DOM（有些控件自己会冒泡，这里兜底）
+  rootDom.querySelectorAll('[data-id]').forEach(n => {
+    if (handlers[n.dataset.id]) {
+      n.style.cursor = 'pointer';
+      if (!n.dataset.bound) {
+        n.dataset.bound = '1';
+        n.addEventListener('click', () => fireEvent(n, 'click'));
+      }
+    }
+  });
+
+  return { ops: applied, clicks: clickCount };
+}
+
+function applyOp(op, byId, res) {
+  if (!op.id) return false;
+  const node = byId(op.id);
+  if (!node) return false;
+  if (op.kind === 'text') {
+    const v = op.value;
+    if (v == null || v === '') return false;
+    const t = v.startsWith('@string/') ? resolveText(v, res) : v;
+    // 输入类改写 value
+    if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA') node.value = t;
+    else {
+      const target = node.classList.contains('v-btn') ? node : node;
+      target.textContent = t;
+    }
+    return true;
+  }
+  if (op.kind === 'vis') {
+    node.style.display = op.value === 'GONE' ? 'none' : '';
+    node.style.visibility = op.value === 'INVISIBLE' ? 'hidden' : '';
+    return true;
+  }
+  if (op.kind === 'enabled') {
+    node.style.opacity = op.value === 'false' ? '0.4' : '';
+    node.style.pointerEvents = op.value === 'false' ? 'none' : '';
+    return true;
+  }
+  return false;
+}
+
+/* ===== samples.js ===== */
+/* 内置示例工程：一个社交 Feed 首页 */
+const DEMO_FILES = [
+  {
+    name: 'activity_main.xml', path: 'app/src/main/res/layout/activity_main.xml',
+    content: `<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/surface">
+
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:background="@color/primary"
+        app:title="@string/app_name"
+        app:titleTextColor="#FFFFFF"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <EditText
+        android:id="@+id/search"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginTop="12dp"
+        android:hint="@string/search_hint"
+        app:layout_constraintTop_toBottomOf="@id/toolbar"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recycler"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        app:layout_constraintTop_toBottomOf="@id/search"
+        app:layout_constraintBottom_toTopOf="@id/bottomNav"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fab"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_margin="16dp"
+        android:backgroundTint="@color/primary"
+        app:layout_constraintBottom_toTopOf="@id/bottomNav"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNav"
+        android:layout_width="0dp"
+        android:layout_height="58dp"
+        app:menu="@menu/menu_bottom"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>`
+  },
+  {
+    name: 'item_article.xml', path: 'app/src/main/res/layout/item_article.xml',
+    content: `<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:padding="14dp"
+    android:gravity="center_vertical"
+    android:background="@color/surface">
+
+    <ImageView
+        android:id="@+id/avatar"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
+        android:background="@drawable/avatar_shape" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:layout_marginStart="12dp">
+
+        <TextView
+            android:id="@+id/name"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/sample_name"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_primary" />
+
+        <TextView
+            android:id="@+id/desc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:text="@string/sample_desc"
+            android:textSize="13sp"
+            android:textColor="@color/text_secondary"
+            android:maxLines="2"
+            android:ellipsize="end" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/sample_time"
+        android:textSize="11sp"
+        android:textColor="@color/text_hint" />
+
+</LinearLayout>`
+  },
+  {
+    name: 'strings.xml', path: 'app/src/main/res/values/strings.xml',
+    content: `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">鲸鱼社区</string>
+    <string name="search_hint">搜索感兴趣的内容</string>
+    <string name="sample_name">深海观察员</string>
+    <string name="sample_desc">今天在深蓝梦境海发现了新的米饭文明，正在整理资料。</string>
+    <string name="sample_time">2 小时</string>
+</resources>`
+  },
+  {
+    name: 'colors.xml', path: 'app/src/main/res/values/colors.xml',
+    content: `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#3D8BFF</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="text_primary">#14181F</color>
+    <color name="text_secondary">#5B6577</color>
+    <color name="text_hint">#98A2B3</color>
+</resources>`
+  },
+  {
+    name: 'menu_bottom.xml', path: 'app/src/main/res/menu/menu_bottom.xml',
+    content: `<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/nav_home" android:title="首页" />
+    <item android:id="@+id/nav_explore" android:title="发现" />
+    <item android:id="@+id/nav_msg" android:title="消息" />
+    <item android:id="@+id/nav_me" android:title="我的" />
+</menu>`
+  },
+  {
+    name: 'MainActivity.java', path: 'app/src/main/java/com/whale/app/MainActivity.java',
+    content: `package com.whale.app;
+
+import android.os.Bundle;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.TextView;
+import androidx.appcompat.app.AppCompatActivity;
+
+public class MainActivity extends AppCompatActivity {
+    private TextView tvTitle;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        tvTitle = (TextView) findViewById(R.id.name);
+        tvTitle.setText("深海观察员 · 在线");
+
+        findViewById(R.id.fab).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                tvTitle.setText("你点了发布按钮");
+            }
+        });
+
+        findViewById(R.id.search).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Toast.makeText(MainActivity.this, "开始搜索…", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+}`
+  }
+];
+
+/* ===== ui.js ===== */
+/* ============================================================
+   ui.js · 主控：导入 / 渲染 / 设备 / 交互
+   ============================================================ */
+const state = {
+  files: [],
+  active: 0,
+  mode: 'android',
+  layoutName: null,
+  device: '393x852',
+  theme: 'light',
+  density: 1,
+  lastCtx: null,
+};
+
+/* ---------- 文件选择器 ---------- */
+const LAYOUT_EXT = /\.(xml|html|htm|storyboard|xib|ui|xaml|dart|jsx|tsx|swift|kt)$/i;
+
+function fileBadge(name) {
+  const n = name.toLowerCase();
+  if (/layout/.test(n) || /\.xml$/.test(n)) return;
+}
+
+function renderFileList() {
+  const box = $('#filelist');
+  box.innerHTML = '';
+  if (!state.files.length) {
+    const d = document.createElement('div');
+    d.className = 'ft';
+    d.textContent = '（还没有文件）';
+    d.style.opacity = '.5';
+    box.appendChild(d);
+    return;
+  }
+  state.files.forEach((f, i) => {
+    const b = document.createElement('button');
+    b.className = 'ft' + (i === state.active ? ' on' : '');
+    const label = f.name.replace(/\.\w+$/, '');
+    b.textContent = label;
+    b.title = f.path || f.name;
+    b.onclick = () => { syncEditor(); state.active = i; loadActive(); };
+    box.appendChild(b);
+  });
+}
+
+function loadActive() {
+  const f = state.files[state.active];
+  $('#code').value = f ? f.content : '';
+  renderFileList();
+}
+
+function syncEditor() {
+  const f = state.files[state.active];
+  if (f) f.content = $('#code').value;
+}
+
+/* ---------- 渲染 ---------- */
+function renderNow() {
+  syncEditor();
+  const vp = $('#viewport');
+  vp.innerHTML = '';
+  vp.style.overflow = 'auto';
+
+  if (state.mode === 'web') return renderWeb();
+
+  const project = makeProject(state.files);
+  if (!Object.keys(project.layouts).length) {
+    showEmpty('没有找到布局文件',
+      '把 layout XML 文件放进列表，或者点「导入」选一个工程目录 / zip。<br>鱼鱼会自动找出所有可渲染的布局。');
+    $('#layoutSel').innerHTML = '<option value="__auto">自动</option>';
+    return;
+  }
+
+  // 布局下拉
+  const names = Object.keys(project.layouts).sort((a, b) => {
+    const rank = (n) => /activity.*main|^main$/.test(n) ? 0 : /activity/.test(n) ? 1 : /fragment/.test(n) ? 2 : /item/.test(n) ? 4 : 3;
+    return rank(a) - rank(b);
+  });
+  let sel = state.layoutName;
+  if (!sel || !project.layouts[sel]) sel = guessStartLayout(project);
+  state.layoutName = sel;
+
+  const optHtml = names.map(n => `<option value="${n}"${n === sel ? ' selected' : ''}>${n}</option>`).join('');
+  $('#layoutSel').innerHTML = optHtml;
+
+  // 主题
+  const dark = state.theme === 'dark' || (state.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches);
+  $('#screen').classList.toggle('dark', dark);
+
+  const ctx = { project, res: project, pending: [], currentLayout: sel, dark };
+  const root = C.mk('div', 'a-root');
+  if (dark) root.style.background = '#121212';
+
+  try {
+    const node = renderNode(project.layouts[sel].root, ctx, null);
+    if (node) root.appendChild(node);
+  } catch (e) {
+    console.error(e);
+    showEmpty('这个布局渲染出错了', String(e.message || e));
+    return;
+  }
+  vp.appendChild(root);
+  state.lastCtx = ctx;
+  window.__L = window.__L || [];
+  window.__L.push('render ' + sel + ' pending=' + ctx.pending.length + ' rootTag=' + (root.firstElementChild ? root.firstElementChild.dataset.tag : '-'));
+
+  measureWhenReady(ctx, root, sel, project, 0);
+}
+
+function renderWeb() {
+  const main = state.files.find(f => /\.html?$/i.test(f.name)) || state.files[state.active];
+  if (!main) { showEmpty('没有 HTML 文件', '选一个 .html 文件作为预览入口。'); return; }
+  const ifr = document.createElement('iframe');
+  ifr.id = 'webframe';
+  ifr.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups');
+  $('#viewport').appendChild(ifr);
+  ifr.srcdoc = main.content;
+}
+
+/* 等容器真正有尺寸再跑约束求解。
+   同步读尺寸在这类 WebView 里可能拿到 0，所以带重试。 */
+function measureWhenReady(ctx, root, sel, project, attempt) {
+  const vp = $('#viewport');
+  const ready = vp.clientWidth > 8 && vp.clientHeight > 8;
+  if (!ready && attempt < 20) {
+    return setTimeout(() => measureWhenReady(ctx, root, sel, project, attempt + 1), 45);
+  }
+  try { flushPending(ctx); flushPending(ctx); } catch (e) { console.error('layout fail', e); }
+  try {
+    const r = applyLogic(project, sel, root, project);
+    if (r && r.clicks) toast(`识别到 ${r.clicks} 个点击交互，可以点着玩`);
+  } catch (e) { console.error('logic fail', e); }
+  if (/debug=1/.test(location.search)) showDebug(root);
+}
+
+function showDebug(root) {
+  let box = document.getElementById('dbgbox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'dbgbox';
+    box.style.cssText = 'position:fixed;left:0;top:0;right:0;z-index:9999;background:rgba(0,0,0,.9);color:#7dff9b;font:10px/1.5 monospace;padding:6px;max-height:48vh;overflow:auto;white-space:pre';
+    document.body.appendChild(box);
+  }
+  const vp = document.querySelector('#viewport');
+  const cl = root.firstElementChild;
+  const lines = [];
+  lines.push('vp ' + vp.clientWidth + 'x' + vp.clientHeight);
+  if (cl) lines.push('root ' + (cl.dataset.tag || '?') + ' ' + cl.clientWidth + 'x' + cl.clientHeight +
+    ' sw=' + (cl.style.width || '-') + ' sh=' + (cl.style.height || '-') + ' minH=' + (cl.style.minHeight || '-'));
+  root.querySelectorAll('[data-id]').forEach(n => {
+    lines.push(n.dataset.id + ' ' + n.offsetWidth + 'x' + n.offsetHeight +
+      ' sw=' + (n.style.width || '-') + ' L=' + (n.style.left || '-') + ' R=' + (n.style.right || '-') +
+      ' T=' + (n.style.top || '-') + ' B=' + (n.style.bottom || '-'));
+  });
+  box.textContent = lines.join('\n') + '\n--- log ---\n' + (window.__L || []).slice(-24).join('\n');
+  box.scrollTop = 0;
+}
+
+function showEmpty(title, sub) {
+  const d = document.createElement('div');
+  d.className = 'empty';
+  d.innerHTML = `<b>${title}</b><small>${sub}</small>`;
+  $('#viewport').appendChild(d);
+}
+
+/* ---------- 设备 / 缩放 ---------- */
+function applyDevice() {
+  const [w, h] = state.device.split('x').map(Number);
+  const frame = $('#frame');
+  frame.style.setProperty('--dw', w + 'px');
+  frame.style.setProperty('--dh', h + 'px');
+  $('#viewport').style.setProperty('--dw', w);
+  fitScreen();
+}
+
+function fitScreen() {
+  const [w, h] = state.device.split('x').map(Number);
+  const stage = $('#stage');
+  const availW = stage.clientWidth - 32;
+  const availH = stage.clientHeight - 60;
+  const s = Math.min(availW / (w + 20), availH / (h + 20), 1);
+  $('#scaler').style.transform = `scale(${Math.max(s, 0.28)})`;
+  $('#scaler').style.height = (h * Math.max(s, 0.28) + 20) + 'px';
+}
+
+/* ---------- 导入 ---------- */
+const TEXT_EXT = /\.(xml|java|kt|kts|dart|swift|m|h|jsx|tsx|js|ts|html?|css|scss|json|storyboard|xib|ui|xaml|cs|cpp|hpp|c|pro|pri|gradle|properties|plist|pbxproj|txt|md)$/i;
+
+function addFiles(list) {
+  let added = 0, skipped = 0;
+  for (const f of list) {
+    if (f.size > 3.5 * 1024 * 1024) { skipped++; continue; }
+    if (!TEXT_EXT.test(f.name) && !f.path) { skipped++; continue; }
+    added++;
+  }
+  return { added, skipped };
+}
+
+async function readFiles(fileList) {
+  const out = [];
+  for (const f of fileList) {
+    if (f.size > 3.5 * 1024 * 1024) continue;
+    if (!TEXT_EXT.test(f.name)) continue;
+    const rel = (f.webkitRelativePath || f.name).replace(/^[^/]+\//, '');
+    try { out.push({ name: f.name, path: rel, content: await f.text() }); } catch (e) { }
+  }
+  return out;
+}
+
+async function importFiles(fileList) {
+  toast('读取中…', 800);
+  const got = await readFiles(fileList);
+  if (!got.length) { toast('没读到可解析的文本源码'); return; }
+  state.files = got;
+  state.layoutName = null;
+  state.active = pickActive(got);
+  loadActive();
+  renderNow();
+  toast(`载入 ${got.length} 个文件`);
+}
+
+function pickActive(files) {
+  const idx = files.findIndex(f => /activity_main|Main\.(java|kt)$|main\.dart|index\.html/.test(f.name));
+  return idx >= 0 ? idx : 0;
+}
+
+/* ---------- 说明面板 ---------- */
+function openSheet(title, html) {
+  $('#sheet').innerHTML = `<h3>${title}</h3>${html}`;
+  $('#drawer').classList.add('on');
+}
+
+const HELP_HTML = `
+<p class="hint">
+鱼鱼会把源码里的<b>布局</b>翻译成手机界面。它能解析的是「声明式布局」——
+界面的位置、大小、层级写在文件里的那种。
+</p>
+<hr>
+<div class="rowset"><label>Android XML<small>layout / drawable / values</small></label><b style="color:var(--ok)">支持</b></div>
+<div class="rowset"><label>HTML / CSS<small>直接渲染，完全可交互</small></label><b style="color:var(--ok)">支持</b></div>
+<div class="rowset"><label>Qt .ui / .xaml / .storyboard<small>XML 结构，同引擎</small></label><b style="color:var(--warn)">陆续接入</b></div>
+<div class="rowset"><label>Flutter / SwiftUI / RN<small>从代码里提取 Widget 树</small></label><b style="color:var(--warn)">陆续接入</b></div>
+<hr>
+<p class="hint">
+<b>关于 C++：</b>如果界面是 Qt 的 .ui 文件，可以还原；如果是手写
+<code>drawText()</code> / <code>drawRect()</code> 这种逐像素绘制，
+代码里没有任何“界面长什么样”的信息，任何工具都还原不出来，
+包括 Xcode 和 Android Studio。
+</p>
+<hr>
+<p class="hint">
+导入方式：点「导入」→ 选文件夹（整个工程）或若干文件。
+文件会留在本地，不上传任何地方。
+</p>
+`;
+
+/* ---------- 绑定 ---------- */
+function bindUI() {
+  // 模式
+  $$('#modeSeg button').forEach(b => b.onclick = () => {
+    $$('#modeSeg button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    state.mode = b.dataset.mode;
+    renderNow();
+  });
+
+  // 编辑区
+  let t = null;
+  $('#code').addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(() => { syncEditor(); renderNow(); }, 700);
+  });
+
+  $('#btnDemo').onclick = () => {
+    state.files = DEMO_FILES.slice();
+    state.active = 0; state.layoutName = null; state.mode = 'android';
+    $$('#modeSeg button').forEach(x => x.classList.toggle('on', x.dataset.mode === 'android'));
+    loadActive(); renderNow(); fitScreen();
+  };
+
+  $('#btnNew').onclick = () => {
+    state.files.push({ name: 'layout_new.xml', path: 'layout_new.xml', content: '' });
+    state.active = state.files.length - 1;
+    loadActive(); $('#code').focus();
+  };
+
+  $('#btnFormat').onclick = () => {
+    const f = state.files[state.active];
+    if (!f) return;
+    try {
+      const doc = new DOMParser().parseFromString(f.content, 'text/xml');
+      if (doc.querySelector('parsererror')) { toast('XML 有语法错误，没法整理'); return; }
+      f.content = new XMLSerializer().serializeToString(doc).replace(/></g, '>\n<');
+      loadActive(); renderNow(); toast('整理好了');
+    } catch (e) { toast('整理失败'); }
+  };
+
+  $('#btnRerender').onclick = () => { renderNow(); toast('已重新渲染', 900); };
+
+  $('#btnShowPreview').onclick = () => {
+    document.body.dataset.pane = 'preview';
+    renderNow(); fitScreen();
+  };
+  $('#btnEditToggle').onclick = () => {
+    document.body.dataset.pane = document.body.dataset.pane === 'editor' ? 'preview' : 'editor';
+  };
+
+  $('#btnFiles').onclick = () => {
+    openSheet('导入源码', `
+      <div class="rowset"><label>选文件夹<small>整个工程目录，自动找布局</small></label>
+        <button class="iconbtn" id="impDir">选择</button></div>
+      <div class="rowset"><label>选文件<small>可以多选</small></label>
+        <button class="iconbtn" id="impFile">选择</button></div>
+      <hr>
+      <p class="hint">当前 ${state.files.length} 个文件。载入后鱼鱼会扫描所有布局，用下拉框切换。</p>
+    `);
+    $('#impDir').onclick = () => $('#dirPick').click();
+    $('#impFile').onclick = () => $('#filePick').click();
+  };
+
+  $('#btnHelp').onclick = () => openSheet('这是什么', HELP_HTML);
+
+  $('#filePick').onchange = (e) => { importFiles(e.target.files); e.target.value = ''; };
+  $('#dirPick').onchange = (e) => { importFiles(e.target.files); e.target.value = ''; };
+
+  // 设备
+  $('#devSel').onchange = (e) => { state.device = e.target.value; applyDevice(); };
+  $('#themeSel').onchange = (e) => { state.theme = e.target.value; renderNow(); };
+  $('#densitySel').onchange = (e) => { renderNow(); };
+  $('#btnFit').onclick = fitScreen;
+  $('#layoutSel').onchange = (e) => {
+    if (e.target.value === '__auto') state.layoutName = null;
+    else state.layoutName = e.target.value;
+    renderNow();
+  };
+
+  $('#drawer').onclick = (e) => { if (e.target.id === 'drawer') $('#drawer').classList.remove('on'); };
+  $('#cvClose').onclick = () => $('#codeview').classList.remove('on');
+
+  // 拖拽
+  document.addEventListener('dragover', e => { e.preventDefault(); });
+  document.addEventListener('drop', async e => {
+    e.preventDefault();
+    const items = [...(e.dataTransfer.items || [])];
+    const files = [...(e.dataTransfer.files || [])];
+    if (files.length) importFiles(files);
+  });
+
+  window.addEventListener('resize', () => fitScreen());
+
+  // 面板出现/尺寸变化时自动适配缩放
+  const stage = $('#stage');
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => fitScreen()).observe(stage);
+  }
+
+  // 状态栏时间
+  const tick = () => {
+    const d = new Date();
+    $('#sbTime').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  };
+  tick(); setInterval(tick, 20000);
+
+  // 小屏默认显示预览
+  if (innerWidth < 860) document.body.dataset.pane = 'preview';
+}
+
+/* ---------- 启动 ---------- */
+(function boot() {
+  bindUI();
+  state.files = DEMO_FILES.slice();
+  state.active = 0;
+  loadActive();
+  applyDevice();
+  setTimeout(() => { renderNow(); fitScreen(); }, 60);
+})();
+
+</script>
+</body>
+</html>
